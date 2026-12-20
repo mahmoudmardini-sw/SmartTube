@@ -35,7 +35,9 @@ What this fork adds on top of upstream:
 
 `.github/workflows/auto-upstream-release.yml` runs every 6 hours (UTC) and can also be
 started manually from **Actions → Auto upstream stable release → Run workflow** (optionally
-passing a specific upstream stable tag such as `33.01s`).
+passing a specific upstream stable tag such as `33.01s`). Use the `dry_run` input to build,
+sign and verify the release on the runner and generate the manifest without pushing or
+publishing anything.
 
 What it does when a new upstream stable release appears:
 
@@ -150,8 +152,9 @@ is pushed.
 Current pins (32.99 merge):
 
 - `SharedModules` → `83dd04cd3ab2bf45b45a91db6aaa4c8f9bdd817c` on `fix/hardening-32.99`
-- `MediaServiceCore` → `53f6d7ed2ddb7c59944313c408d45af719ff4504` on `fix/hardening-32.99`
-  (its nested `SharedModules` pointer is `425aaf8e6a6c17802956f480bfa777f3802fbd30`)
+- `MediaServiceCore` → `a3cb1087436edb87a1514ee12b08ff7d8359c11e` on `fix/hardening-32.99`
+  (its nested `SharedModules` pointer is `425aaf8e6a6c17802956f480bfa777f3802fbd30`, and its
+  `.gitmodules` points at the fork SharedModules repo so recursive clones work)
 
 The 32.72 merge used `MediaServiceCore 4be5193d` / `SharedModules 5b6b5d1d` as upstream bases,
 with fork pins `59d0c22b` / `a685da5`.
@@ -336,4 +339,4 @@ Branch `fix/security-hardening` (on top of `merge/32.72`):
 | `merge/32.56s` | `32.56s` | self-update disabled |
 | `merge/32.72` | `yuliskov/master` @ `32.72` (versionCode 2462) | SABR live support, DIAL casting, add-to-queue intent, settings reorg; submodules rebased from `MediaServiceCore 4be5193d` / `SharedModules 5b6b5d1d` to fork commits `59d0c22b` / `a685da5` |
 | `fix/security-hardening` | `merge/32.72` | trusted clocks, foreground app lock, on-screen PIN keypad, settings/section gates, persist ordering, per-profile family data |
-| `merge/32.99` | `32.99s` (versionCode 2489) | one-button GitHub Releases self-update (stable), hardened manifest parser in SharedModules `83dd04c`, MediaServiceCore `53f6d7ed`, Home duplicate cleanup + hide/restore rows/channels, quick chapter skip, localized Arabic playback errors |
+| `merge/32.99` | `32.99s` (versionCode 2489) | one-button GitHub Releases self-update (stable), hardened manifest parser in SharedModules `83dd04c`, MediaServiceCore `53f6d7ed` (fork branch tip `a3cb1087` for recursive clone URL fix), Home duplicate cleanup + hide/restore rows/channels, quick chapter skip, localized Arabic playback errors |
