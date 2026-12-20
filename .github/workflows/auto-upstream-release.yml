@@ -24,8 +24,8 @@ jobs:
     timeout-minutes: 90
     env:
       PYTHONUNBUFFERED: '1'
-      STATE_PATH: ${{ runner.temp }}/upstream-release-state.json
-      DIST_DIR: ${{ runner.temp }}/dist
+      STATE_PATH: ${{ github.workspace }}/build/automated-release/state.json
+      DIST_DIR: ${{ github.workspace }}/build/automated-release/dist
 
     steps:
       - name: Check required repository secrets
