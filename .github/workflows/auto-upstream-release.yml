@@ -68,14 +68,14 @@ jobs:
 
       - name: Initialize fork submodules
         run: |
+          git submodule update --init SharedModules MediaServiceCore
           # Upstream's nested MediaServiceCore/.gitmodules points at yuliskov;
-          # rewrite it to the fork so pinned fork commits are resolvable.
-          git config --global url."https://github.com/mahmoudmardini-sw/SharedModules.git".insteadOf "https://github.com/yuliskov/SharedModules.git"
-          git config --global url."https://github.com/mahmoudmardini-sw/MediaServiceCore.git".insteadOf "https://github.com/yuliskov/MediaServiceCore.git"
-          git submodule sync --recursive
-          git submodule update --init --recursive
+          # override it to the fork so pinned fork commits are resolvable.
+          git -C MediaServiceCore config submodule.SharedModules.url https://github.com/mahmoudmardini-sw/SharedModules.git
+          git -C MediaServiceCore submodule update --init SharedModules
           git -C SharedModules remote set-url origin https://github.com/mahmoudmardini-sw/SharedModules.git
           git -C MediaServiceCore remote set-url origin https://github.com/mahmoudmardini-sw/MediaServiceCore.git
+          git -C MediaServiceCore/SharedModules remote set-url origin https://github.com/mahmoudmardini-sw/SharedModules.git
 
       - name: Detect new upstream stable release
         id: detect
