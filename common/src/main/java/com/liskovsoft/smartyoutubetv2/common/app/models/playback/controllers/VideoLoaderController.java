@@ -268,6 +268,7 @@ public class VideoLoaderController extends BasePlayerController {
         disposeActions();
 
         ServiceManager service = YouTubeServiceManager.instance();
+        service.allowRestrictedVideos(!getGeneralData().isChildModeEnabled());
         MediaItemService mediaItemManager = service.getMediaItemService();
         mFormatInfoAction = mediaItemManager.getFormatInfoObserve(video.videoId)
                 .subscribe(this::processFormatInfo,
@@ -309,7 +310,7 @@ public class VideoLoaderController extends BasePlayerController {
             // 18+ video or the video is hidden/removed
             player.showOverlay(true);
             loadNextVideo(5_000);
-        } else if (acceptAdaptiveFormats(formatInfo) && formatInfo.containsDashFormats() && !preferSabrLive(formatInfo)) {
+        } else if (acceptAdaptiveFormats(formatInfo) && formatInfo.containsDashFormats()) {
             Log.d(TAG, "Loading regular video in dash format...");
             mIsSabrActive = false;
 
@@ -518,13 +519,6 @@ public class VideoLoaderController extends BasePlayerController {
             return false;
         }
 
-        // Not enough info for full length live streams
-        if (formatInfo.isLive() && formatInfo.getStartTimeMs() == 0) {
-            return false;
-        }
-
-        // Live dash url doesn't work with None buffer
-        //if (formatInfo.isLive() && (getPlayerTweaksData().isDashUrlStreamsForced() || getPlayerData().getVideoBufferType() == PlayerData.BUFFER_NONE)) {
         if (formatInfo.isLive() && getPlayerTweaksData().isDashUrlStreamsForced() && formatInfo.containsDashUrl()) {
             return false;
         }

@@ -30,12 +30,14 @@ public class BootDialogPresenter extends BasePresenter<Void> {
     //}
 
     public void start() {
-        // Fork: self-update is fully disabled (no auto check, no update UI).
-        // Kept as a no-op so existing callers don't need changes.
+        startUpdatePresenter();
     }
 
     private void startUpdatePresenter() {
-        // Disabled in fork.
+        AppUpdatePresenter updatePresenter = AppUpdatePresenter.instance(getContext());
+        //updatePresenter.setOnDone(this::startBridgePresenter);
+        updatePresenter.start(false);
+        //updatePresenter.unhold();
     }
 
     //private void startBackupPresenter() {

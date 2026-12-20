@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.app.presenters.settings;
 
 import android.content.Context;
+import com.liskovsoft.appupdatechecker2.AppUpdateChecker;
 import com.liskovsoft.sharedutils.helpers.AppInfoHelpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -10,10 +11,15 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.AppDialogPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.base.BasePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.ATVBridgePresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AmazonBridgePresenter;
+import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AppUpdatePresenter;
 
 public class AboutSimpleSettingsPresenter extends BasePresenter<Void> {
+    private final AppUpdateChecker mUpdateChecker;
+
     public AboutSimpleSettingsPresenter(Context context) {
         super(context);
+
+        mUpdateChecker = new AppUpdateChecker(getContext(), null);
     }
 
     public static AboutSimpleSettingsPresenter instance(Context context) {
@@ -27,11 +33,27 @@ public class AboutSimpleSettingsPresenter extends BasePresenter<Void> {
 
         AppDialogPresenter settingsPresenter = AppDialogPresenter.instance(getContext());
 
-        // Fork: self-update is fully disabled (owner updates manually via APK).
+        appendAutoUpdateSwitch(settingsPresenter);
+
+        appendUpdateCheckButton(settingsPresenter);
 
         appendInstallBridge(settingsPresenter);
 
         settingsPresenter.showDialog(mainTitle);
+    }
+
+    private void appendAutoUpdateSwitch(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.check_updates_auto), optionItem -> {
+            mUpdateChecker.setUpdateCheckEnabled(optionItem.isSelected());
+        }, mUpdateChecker.isUpdateCheckEnabled()));
+    }
+
+    private void appendUpdateCheckButton(AppDialogPresenter settingsPresenter) {
+        OptionItem updateCheckOption = UiOptionItem.from(
+                getContext().getString(R.string.check_for_updates),
+                option -> AppUpdatePresenter.instance(getContext()).start(true));
+
+        settingsPresenter.appendSingleButton(updateCheckOption);
     }
 
     private void appendInstallBridge(AppDialogPresenter settingsPresenter) {

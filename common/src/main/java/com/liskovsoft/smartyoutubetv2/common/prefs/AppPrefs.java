@@ -79,7 +79,8 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
             "main_ui_data2",
             "video_player_data",
             "video_player_tweaks_data",
-            "blocked_channel_data"
+            "blocked_channel_data",
+            "hidden_home_data"
             // NOTE: family_control_data / time_limit_data are intentionally absent. They are
             // always stored per profile (see getFamilyControlDataKey), so moving them to the
             // bare keys when multi-profiles is disabled made family control silently vanish.
@@ -304,7 +305,7 @@ public class AppPrefs extends SharedPreferencesBase implements AccountChangeList
         String[] keys = {
                 FAMILY_CONTROL_DATA, TIME_LIMIT_DATA, SIDEBAR_DATA, CHANNEL_GROUP_DATA,
                 STATE_UPDATER_DATA, "general_data", "main_ui_data2", "video_player_data",
-                "video_player_tweaks_data", "blocked_channel_data"
+                "video_player_tweaks_data", "blocked_channel_data", "hidden_home_data"
         };
 
         for (String key : keys) {

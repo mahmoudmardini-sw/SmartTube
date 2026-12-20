@@ -33,6 +33,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.StreamReminderService;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.FamilyControlData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.HiddenHomeData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MasterPasswordData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.TimeLimitData;
@@ -99,6 +100,8 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         int ACTION_ADD_TO_QUEUE = 5;
         int ACTION_PLAY_NEXT = 6;
         int ACTION_REMOVE_AUTHOR = 7;
+        int ACTION_HIDE_HOME_ROW = 8;
+        int ACTION_HIDE_HOME_CHANNEL = 9;
         void onItemAction(Video videoItem, int action);
     }
 
@@ -197,6 +200,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendChannelTimeLimitButton();
+        appendHideHomeButtons();
 
         if (!mDialogPresenter.isEmpty()) {
             String title = mVideo != null ? mVideo.getTitle() : null;
@@ -220,6 +224,7 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         appendChannelTimeLimitButton();
+        appendHideHomeButtons();
 
         if (!mDialogPresenter.isEmpty()) {
             String title = mVideo != null ? mVideo.getTitle() : null;
@@ -489,6 +494,86 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
                     }
                     mDialogPresenter.closeDialog();
                     showHideBlockedChannelsSection(blockedChannelData);
+                }));
+    }
+
+    private void appendHideHomeButtons() {
+        appendHideHomeRowButton();
+        appendHideHomeChannelButton();
+    }
+
+    private boolean isHomeContext() {
+        if (mVideo == null || mVideo.isChapter || !mVideo.belongsToHome()) {
+            return false;
+        }
+
+        BrowsePresenter browsePresenter = BrowsePresenter.instance(getContext());
+        return browsePresenter.isHomeSection() && browsePresenter.inForeground();
+    }
+
+    private void appendHideHomeRowButton() {
+        if (!isHomeContext()) {
+            return;
+        }
+
+        String rowTitle = mVideo.getGroupTitle();
+
+        if (Helpers.allNulls(rowTitle)) {
+            return;
+        }
+
+        HiddenHomeData hiddenHomeData = HiddenHomeData.instance(getContext());
+
+        if (hiddenHomeData.containsRow(rowTitle)) {
+            return;
+        }
+
+        mDialogPresenter.appendSingleButton(
+                UiOptionItem.from(getContext().getString(R.string.hide_home_row), optionItem -> {
+                    hiddenHomeData.addHiddenRow(rowTitle);
+                    MessageHelpers.showMessage(getContext(), R.string.home_row_hidden);
+                    if (mCallback != null) {
+                        mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_HIDE_HOME_ROW);
+                    } else {
+                        BrowsePresenter.instance(getContext()).refresh(false);
+                    }
+                    mDialogPresenter.closeDialog();
+                }));
+    }
+
+    private void appendHideHomeChannelButton() {
+        if (!isHomeContext()) {
+            return;
+        }
+
+        String channelId = mVideo.channelId;
+        String channelName = mVideo.getAuthor();
+
+        if (Helpers.allNulls(channelName) && mVideo.isChannel()) {
+            channelName = mVideo.getTitle();
+        }
+
+        if (Helpers.allNulls(channelId, channelName)) {
+            return;
+        }
+
+        HiddenHomeData hiddenHomeData = HiddenHomeData.instance(getContext());
+
+        if (hiddenHomeData.containsChannel(channelId, channelName)) {
+            return;
+        }
+
+        String finalChannelName = channelName;
+        mDialogPresenter.appendSingleButton(
+                UiOptionItem.from(getContext().getString(R.string.hide_home_channel), optionItem -> {
+                    hiddenHomeData.addHiddenChannel(channelId, finalChannelName);
+                    MessageHelpers.showMessage(getContext(), R.string.home_channel_hidden);
+                    if (mCallback != null) {
+                        mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_HIDE_HOME_CHANNEL);
+                    } else {
+                        BrowsePresenter.instance(getContext()).refresh(false);
+                    }
+                    mDialogPresenter.closeDialog();
                 }));
     }
 

@@ -196,17 +196,17 @@ To enable global voice search, an additional app must be installed alongside Sma
 ## Contributors
 
 Major contributors to this project:
-
-- [@pixkk](https://github.com/pixkk): SABR streaming, Innertube internals
+                      
+- [@edgan](https://github.com/edgan): SABR/PoToken, developer of [Electric Eel](https://github.com/cygnusx-1-org/electriceel)
+- [@pixkk](https://github.com/pixkk): SABR streaming, TV PoToken/Challenge generation 
 - [@Jupiops](https://github.com/Jupiops): SABR CDN support
 
 ## Donation
 
 If you want to support my developments you are welcome to buy me a cup of coffee :)
 
-- [**Patreon (Visa, Mastercard, PayPal)**](https://www.patreon.com/smarttube)  
-- **PayPal**: firsth<!-- abc@def -->ash@gmai<!-- @abc.com -->l.com  
-<!-- > [**Buy me a coffee**](https://www.buymeacoffee.com/stube) -->  
+- **PayPal (main)**: firsth<!-- abc@def -->ash@gmai<!-- @abc.com -->l.com  
+- [**Patreon (backup, free to join)**](https://www.patreon.com/smarttube)
 - **BTC**: 1JAT5VVWarVBkpVbNDn8UA8HXNdrukuBSx  
 - **LTC**: ltc1qgc24eq9jl9cq78qnd5jpqhemkajg9vudwyd8pw  
 - **ETH**: 0xe455E21a085ae195a097cd4F456051A9916A5064  
@@ -239,7 +239,7 @@ SmartTube is developed single-handedly; there is no larger team or company behin
 
 ## Build
     
-**NOTE: OpenJDK 14 or older (!) is required. Newer JDK could cause app crash!**  
+**NOTE: OpenJDK 17 is used by the CI build (see `.github/workflows/CI.yml`). The old requirement of OpenJDK 14 or older no longer applies.**  
 To build and install debug version, run these commands:
 
 ```
@@ -354,7 +354,7 @@ A: **Big No**. This app is **not** for smartphones, we offer **zero support** fo
 
 You **can cast** videos **from** your smartphone to a TV / TV box running SmartTube, though. Just use the official YouTube app, [Morphe](https://github.com/MorpheApp) or [ReVanced](https://github.com/ReVanced), see [the casting section](#casting) for more information.
 
-**There will not be a phone version.** You can use [Morphe](https://github.com/MorpheApp), [ReVanced](https://github.com/ReVanced), [Pure Tuber](https://play.google.com/store/apps/details?id=free.tube.premium.advanced.tuber), [LibreTube](https://github.com/libre-tube/LibreTube), [NewTube](https://github.com/aleixrodriala/newtube), [NewPipe](https://newpipe.schabi.org), or [NewPipe x SponsorBlock](https://github.com/polymorphicshade/NewPipe#newpipe-x-sponsorblock) instead. Please go to their respective support chats for help.
+**There will not be a phone version.** You can use [Morphe](https://github.com/MorpheApp), [ReVanced](https://github.com/ReVanced), [Pure Tuber](https://play.google.com/store/apps/details?id=free.tube.premium.advanced.tuber), [LibreTube](https://github.com/libre-tube/LibreTube), [NewTube](https://github.com/aleixrodriala/newtube), [SmarterTube](https://github.com/CodeSculptor/SmarterTube), [NewPipe](https://newpipe.schabi.org), or [NewPipe x SponsorBlock](https://github.com/polymorphicshade/NewPipe#newpipe-x-sponsorblock) instead. Please go to their respective support chats for help.
 
 
 ### Q: Can I install this on a tablet / car screen / smartphone with docking station?

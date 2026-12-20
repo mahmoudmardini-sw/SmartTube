@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Empty on purpose: this is a fork. See the note in ststable/update_urls.xml. -->
+    <!-- Beta flavor is not published by this fork; keep the list empty so beta builds
+         never try to install a stable APK (different package name / signing keys). -->
     <string-array name="update_urls">
     </string-array>
 </resources>

@@ -2,6 +2,7 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.settings;
 
 import android.annotation.SuppressLint;
 import android.content.Context;
+import android.util.Pair;
 
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.sharedutils.helpers.Helpers;
@@ -21,8 +22,11 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.menu.provide
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.service.SidebarService;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.FamilyControlData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.HiddenHomeData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.MasterPasswordData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.NetworkData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
@@ -42,6 +46,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 
 public class GeneralSettingsPresenter extends BasePresenter<Void> {
+    private static final long REOPEN_DELAY_MS = 200;
     private final GeneralData mGeneralData;
     private final PlayerData mPlayerData;
     private final PlayerTweaksData mPlayerTweaksData;
@@ -182,6 +187,97 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
                 mMediaServiceData.isContentHidden(MediaServiceData.CONTENT_UPCOMING_CHANNEL)));
 
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.hide_unwanted_content), options);
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.manage_hidden_home),
+                optionItem -> showHiddenHomeItems()));
+    }
+
+    private void showHiddenHomeItems() {
+        HiddenHomeData hiddenHomeData = HiddenHomeData.instance(getContext());
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        List<String> hiddenRows = hiddenHomeData.getHiddenRows();
+        List<Pair<String, String>> hiddenChannels = hiddenHomeData.getHiddenChannels();
+
+        if (hiddenRows.isEmpty() && hiddenChannels.isEmpty()) {
+            dialog.appendHeader(getContext().getString(R.string.no_hidden_home_items));
+        } else {
+            if (!hiddenRows.isEmpty()) {
+                dialog.appendHeader(getContext().getString(R.string.hidden_home_rows));
+
+                for (String row : hiddenRows) {
+                    dialog.appendSingleButton(UiOptionItem.from(
+                            getContext().getString(R.string.restore_hidden_item, row),
+                            optionItem -> runWithFamilyControlPin(() -> {
+                                HiddenHomeData.instance(getContext()).removeHiddenRow(row);
+                                refreshHomeAfterUnhide();
+                                reopenHiddenHomeDialog();
+                            })));
+                }
+            }
+
+            if (!hiddenChannels.isEmpty()) {
+                dialog.appendHeader(getContext().getString(R.string.hidden_home_channels));
+
+                for (Pair<String, String> entry : hiddenChannels) {
+                    String channelTitle = entry.second != null ? entry.second : entry.first;
+
+                    if (channelTitle == null) {
+                        continue;
+                    }
+
+                    dialog.appendSingleButton(UiOptionItem.from(
+                            getContext().getString(R.string.restore_hidden_item, channelTitle),
+                            optionItem -> runWithFamilyControlPin(() -> {
+                                HiddenHomeData.instance(getContext()).removeHiddenChannel(entry.first, entry.second);
+                                refreshHomeAfterUnhide();
+                                reopenHiddenHomeDialog();
+                            })));
+                }
+            }
+
+            dialog.appendSingleButton(UiOptionItem.from(
+                    getContext().getString(R.string.restore_all_hidden_home),
+                    optionItem -> runWithFamilyControlPin(() -> {
+                        HiddenHomeData.instance(getContext()).clear();
+                        refreshHomeAfterUnhide();
+                        reopenHiddenHomeDialog();
+                    })));
+        }
+
+        dialog.showDialog(getContext().getString(R.string.manage_hidden_home));
+    }
+
+    private void runWithFamilyControlPin(Runnable action) {
+        MasterPasswordData masterPassword = MasterPasswordData.instance(getContext());
+
+        if (FamilyControlData.instance(getContext()).isFamilyControlConfigured() && masterPassword.hasPin()) {
+            SimpleEditDialog.showPin(
+                    getContext(),
+                    getContext().getString(R.string.enter_pin),
+                    pin -> {
+                        if (masterPassword.isPinValid(pin)) {
+                            action.run();
+                            return true;
+                        }
+                        return false;
+                    });
+        } else {
+            action.run();
+        }
+    }
+
+    private void refreshHomeAfterUnhide() {
+        BrowsePresenter browsePresenter = BrowsePresenter.instance(getContext());
+
+        if (browsePresenter.isHomeSection()) {
+            browsePresenter.refresh(false);
+        }
+    }
+
+    private void reopenHiddenHomeDialog() {
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        dialog.closeDialog();
+        Utils.postDelayed(this::showHiddenHomeItems, REOPEN_DELAY_MS);
     }
 
     private void appendContextMenuItemsCategory(AppDialogPresenter settingsPresenter) {
@@ -324,6 +420,13 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
 
     private void appendKeyRemappingCategory(AppDialogPresenter settingsPresenter) {
         List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(getContext().getString(R.string.player_quick_skip_chapters),
+                option -> {
+                    mPlayerTweaksData.setQuickSkipChaptersEnabled(option.isSelected());
+                    mGeneralData.setDpadUpDownAction(GeneralData.ACTION_UNDEFINED);
+                },
+                mPlayerTweaksData.isQuickSkipChaptersEnabled()));
 
         options.add(UiOptionItem.from("OK -> " + getContext().getString(R.string.player_toggle_speed),
                 option -> mPlayerData.setOKButtonBehavior(option.isSelected() ? PlayerData.OK_TOGGLE_SPEED : PlayerData.OK_ONLY_UI),
@@ -700,8 +803,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         menuNames.put(MainUIData.MENU_ITEM_EXCLUDE_FROM_CONTENT_BLOCK, R.string.content_block_exclude_channel);
         menuNames.put(MainUIData.MENU_ITEM_MARK_AS_WATCHED, R.string.mark_as_watched);
         menuNames.put(MainUIData.MENU_ITEM_OPEN_CHANNEL, R.string.open_channel);
-        // Fork: self-update is disabled; MENU_ITEM_UPDATE_CHECK stays reserved (1<<23)
-        // so old profiles keep working. See FORK.md "Self-update".
+        menuNames.put(MainUIData.MENU_ITEM_UPDATE_CHECK, R.string.check_for_updates);
         menuNames.put(MainUIData.MENU_ITEM_CLEAR_HISTORY, R.string.clear_history);
         menuNames.put(MainUIData.MENU_ITEM_TOGGLE_HISTORY, R.string.pause_history);
         menuNames.put(MainUIData.MENU_ITEM_PLAYLIST_ORDER, R.string.playlist_order);

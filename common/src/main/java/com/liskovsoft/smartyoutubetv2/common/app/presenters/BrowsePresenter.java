@@ -11,6 +11,7 @@ import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.locale.LocaleUtility;
 import com.liskovsoft.sharedutils.mylogger.Log;
@@ -45,17 +46,21 @@ import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.AccountCha
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.FamilyControlData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.HiddenHomeData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.TimeLimitData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
+import com.liskovsoft.youtubeapi.service.data.YouTubeMediaGroup;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -77,6 +82,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     private final AppDataSourceManager mDataSourcePresenter;
     private final BrowseProcessorManager mBrowseProcessor;
     private final List<Disposable> mActions;
+    private final Set<String> mHomeSeenVideoIds = new HashSet<>();
     private final Runnable mRefreshSection = this::refresh;
     private BrowseSection mCurrentSection;
     private Video mCurrentVideo;
@@ -484,6 +490,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                     VideoMenuPresenter.instance(getContext()).closeDialog();
                 } else if (action == VideoMenuCallback.ACTION_REMOVE_AUTHOR) {
                     removeItemAuthor(videoItem);
+                } else if (action == VideoMenuCallback.ACTION_HIDE_HOME_ROW ||
+                        action == VideoMenuCallback.ACTION_HIDE_HOME_CHANNEL) {
+                    refresh(false);
                 }
             });
         }
@@ -730,6 +739,12 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
 
         disposeActions();
 
+        boolean isHome = section.getId() == MediaGroup.TYPE_HOME;
+        if (isHome) {
+            mHomeSeenVideoIds.clear();
+        }
+        Set<String> seenHomeRowTitles = isHome ? new HashSet<>() : null;
+
         if (getView() == null) {
             Log.e(TAG, "Browse view has been unloaded from the memory. Low RAM?");
             getViewManager().startView(BrowseView.class);
@@ -755,7 +770,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                         mediaGroups -> {
                             getView().showProgressBar(false);
 
-                            filterHomeIfNeeded(mediaGroups);
+                            filterHomeIfNeeded(mediaGroups, seenHomeRowTitles);
 
                             for (MediaGroup mediaGroup : mediaGroups) {
                                 if (mediaGroup.isEmpty()) {
@@ -877,6 +892,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                         continueGroup -> {
                             getView().showProgressBar(false);
 
+                            filterHomeContinuationIfNeeded(continueGroup);
                             VideoGroup videoGroup = VideoGroup.from(group, continueGroup);
                             getView().updateSection(videoGroup);
                             mBrowseProcessor.process(videoGroup);
@@ -1065,13 +1081,110 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         MessageHelpers.showLongMessage(getContext(), getContext().getString(R.string.watch_time_remaining, remaining));
     }
 
-    private void filterHomeIfNeeded(List<MediaGroup> mediaGroups) {
+    private void filterHomeIfNeeded(List<MediaGroup> mediaGroups, Set<String> seenRowTitles) {
         if (mediaGroups == null || !isHomeSection()) {
             return;
         }
 
-        Helpers.removeIf(mediaGroups, value -> Helpers.containsAny(
-                value.getTitle(),
+        HiddenHomeData hiddenHomeData = HiddenHomeData.instance(getContext());
+        List<MediaGroup> filteredGroups = new ArrayList<>();
+
+        for (MediaGroup mediaGroup : mediaGroups) {
+            if (mediaGroup == null) {
+                continue;
+            }
+
+            String rowTitle = mediaGroup.getTitle();
+
+            if (isAutoFilteredHomeRow(rowTitle) || hiddenHomeData.containsRow(rowTitle)) {
+                continue;
+            }
+
+            if (!TextUtils.isEmpty(rowTitle) && seenRowTitles != null) {
+                String rowKey = rowTitle.trim().toLowerCase(Locale.ROOT);
+                if (!seenRowTitles.add(rowKey)) {
+                    continue; // duplicate row title
+                }
+            }
+
+            List<MediaItem> items = mediaGroup.getMediaItems();
+
+            if (items != null && mediaGroup instanceof YouTubeMediaGroup) {
+                List<MediaItem> filteredItems = filterHomeMediaItems(items, hiddenHomeData);
+
+                if (filteredItems.size() != items.size()) {
+                    ((YouTubeMediaGroup) mediaGroup).setMediaItems(filteredItems);
+                }
+
+                if (filteredItems.isEmpty()) {
+                    continue;
+                }
+            }
+
+            filteredGroups.add(mediaGroup);
+        }
+
+        if (filteredGroups.size() != mediaGroups.size()) {
+            mediaGroups.clear();
+            mediaGroups.addAll(filteredGroups);
+        }
+    }
+
+    private void filterHomeContinuationIfNeeded(MediaGroup mediaGroup) {
+        if (mediaGroup == null || !isHomeSection() || !(mediaGroup instanceof YouTubeMediaGroup)) {
+            return;
+        }
+
+        List<MediaItem> items = mediaGroup.getMediaItems();
+
+        if (items == null) {
+            return;
+        }
+
+        List<MediaItem> filteredItems = filterHomeMediaItems(items, HiddenHomeData.instance(getContext()));
+
+        if (filteredItems.size() != items.size()) {
+            ((YouTubeMediaGroup) mediaGroup).setMediaItems(filteredItems);
+        }
+    }
+
+    private List<MediaItem> filterHomeMediaItems(List<MediaItem> items, HiddenHomeData hiddenHomeData) {
+        List<MediaItem> result = new ArrayList<>(items.size());
+
+        for (MediaItem item : items) {
+            if (item == null) {
+                continue;
+            }
+
+            String channelName = item.getAuthor();
+
+            if (TextUtils.isEmpty(channelName) && item.getType() == MediaItem.TYPE_CHANNEL) {
+                channelName = item.getTitle();
+            }
+
+            if (hiddenHomeData.containsChannel(item.getChannelId(), channelName)) {
+                continue;
+            }
+
+            String videoId = item.getVideoId();
+
+            if (!TextUtils.isEmpty(videoId) && !mHomeSeenVideoIds.add(videoId)) {
+                continue; // duplicate video across Home rows
+            }
+
+            result.add(item);
+        }
+
+        return result;
+    }
+
+    private boolean isAutoFilteredHomeRow(String title) {
+        if (title == null) {
+            return false;
+        }
+
+        return Helpers.containsAny(
+                title,
                 "Primetime", // Free movies and shows row
                 "News", // Top news
                 "news", // Top news
@@ -1087,11 +1200,11 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
                 "الدوري", // League sports rows
                 "أفلام مجانية" // Primetime (free movies and shows)
         ) || Helpers.equalsAny(
-                value.getTitle(),
+                title,
                 getContext().getString(R.string.news_row_name),
                 getContext().getString(R.string.breaking_news_row_name),
                 getContext().getString(R.string.covid_news_row_name)
-        ));
+        );
     }
 
     private int moveToTopIfNeeded(MediaGroup mediaGroup) {
