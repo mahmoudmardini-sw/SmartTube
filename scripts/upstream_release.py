@@ -276,7 +276,14 @@ def cmd_detect(args):
         token,
         allow_404=True,
     )
+    dry_run = (os.environ.get("DRY_RUN_INPUT") or "").strip().lower() in (
+        "true",
+        "1",
+        "yes",
+    )
     already_released = release_is_complete(fork_release, version_name)
+    if dry_run:
+        already_released = False
 
     state = {
         "upstream_tag": upstream_tag,
@@ -286,6 +293,7 @@ def cmd_detect(args):
         "release_title": f"SmartTube fork {version_name} (upstream {upstream_tag})",
         "need_merge": not merged,
         "already_released": already_released,
+        "dry_run": dry_run,
     }
     write_state(state_path, state)
 
@@ -310,7 +318,8 @@ def cmd_detect(args):
         )
     else:
         write_summary(
-            f"## Upstream stable release detected\n\n"
+            f"## Upstream stable release detected"
+            f"{' (dry run)' if dry_run else ''}\n\n"
             f"- Upstream stable tag: `{upstream_tag}`\n"
             f"- Version: `{version_name}` (`{version_code}`)\n"
             f"- Fork release tag: `{fork_tag}`\n"

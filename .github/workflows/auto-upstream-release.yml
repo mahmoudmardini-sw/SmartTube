@@ -9,6 +9,11 @@ on:
         description: 'Specific upstream stable tag to release (optional, e.g. 33.01s)'
         required: false
         type: string
+      dry_run:
+        description: 'Build and verify only; do not push commits/tags or publish a release'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -82,6 +87,7 @@ jobs:
         env:
           FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
           UPSTREAM_TAG_INPUT: ${{ inputs.upstream_tag || '' }}
+          DRY_RUN_INPUT: ${{ inputs.dry_run || false }}
         run: python3 scripts/upstream_release.py detect --state "$STATE_PATH" --output "$GITHUB_OUTPUT"
 
       - name: Prepare automated upstream merge
@@ -141,20 +147,30 @@ jobs:
         if: steps.detect.outputs.skip != 'true'
         run: python3 scripts/upstream_release.py package --state "$STATE_PATH" --output-dir "$DIST_DIR"
 
+      - name: Dry-run summary
+        if: steps.detect.outputs.skip != 'true' && inputs.dry_run
+        run: |
+          {
+            echo "## Dry run completed"
+            echo ""
+            echo "The release APKs were built, signed and verified on the runner, and the manifest was generated."
+            echo "No commits, tags or releases were pushed."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Push merge commit, submodule branches and tag
-        if: steps.detect.outputs.skip != 'true'
+        if: steps.detect.outputs.skip != 'true' && !inputs.dry_run
         env:
           FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
         run: python3 scripts/upstream_release.py push --state "$STATE_PATH"
 
       - name: Publish GitHub Release and upload assets
-        if: steps.detect.outputs.skip != 'true'
+        if: steps.detect.outputs.skip != 'true' && !inputs.dry_run
         env:
           FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
         run: python3 scripts/upstream_release.py release --state "$STATE_PATH" --output-dir "$DIST_DIR"
 
       - name: Verify latest manifest and release assets
-        if: steps.detect.outputs.skip != 'true'
+        if: steps.detect.outputs.skip != 'true' && !inputs.dry_run
         env:
           FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
         run: python3 scripts/upstream_release.py verify --state "$STATE_PATH" --output-dir "$DIST_DIR"
