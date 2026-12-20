@@ -8,6 +8,10 @@
 # Java class files
 *.class
 
+# Python bytecode
+__pycache__/
+*.pyc
+
 # generated files
 bin/
 gen/

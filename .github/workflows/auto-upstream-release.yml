@@ -1,0 +1,160 @@
+name: Auto upstream stable release
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      upstream_tag:
+        description: 'Specific upstream stable tag to release (optional, e.g. 33.01s)'
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: auto-upstream-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.repository == 'mahmoudmardini-sw/SmartTube'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      PYTHONUNBUFFERED: '1'
+      STATE_PATH: ${{ runner.temp }}/upstream-release-state.json
+      DIST_DIR: ${{ runner.temp }}/dist
+
+    steps:
+      - name: Check required repository secrets
+        env:
+          FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
+          FORK_KEYSTORE_BASE64: ${{ secrets.FORK_KEYSTORE_BASE64 }}
+          FORK_KEYSTORE_PASSWORD: ${{ secrets.FORK_KEYSTORE_PASSWORD }}
+          FORK_KEY_ALIAS: ${{ secrets.FORK_KEY_ALIAS }}
+          FORK_KEY_PASSWORD: ${{ secrets.FORK_KEY_PASSWORD }}
+        run: |
+          missing=()
+          for name in FORK_RELEASE_TOKEN FORK_KEYSTORE_BASE64 FORK_KEYSTORE_PASSWORD FORK_KEY_ALIAS FORK_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              missing+=("$name")
+            fi
+          done
+          if [ "${#missing[@]}" -ne 0 ]; then
+            echo "::error title=Missing repository secrets::Add these in Settings > Secrets and variables > Actions: ${missing[*]}. See FORK.md (Automated upstream releases)."
+            exit 1
+          fi
+
+      - name: Checkout fork master
+        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          ref: master
+          fetch-depth: 0
+          submodules: false
+          token: ${{ secrets.FORK_RELEASE_TOKEN }}
+
+      - name: Configure git identity and credentials
+        env:
+          FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
+        run: |
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git config --global credential.helper store
+          printf 'protocol=https\nhost=github.com\nusername=x-access-token\npassword=%s\n\n' \
+            "$FORK_RELEASE_TOKEN" | git credential approve
+          chmod 600 "$HOME/.git-credentials"
+
+      - name: Initialize fork submodules
+        run: |
+          # Upstream's nested MediaServiceCore/.gitmodules points at yuliskov;
+          # rewrite it to the fork so pinned fork commits are resolvable.
+          git config --global url."https://github.com/mahmoudmardini-sw/SharedModules.git".insteadOf "https://github.com/yuliskov/SharedModules.git"
+          git config --global url."https://github.com/mahmoudmardini-sw/MediaServiceCore.git".insteadOf "https://github.com/yuliskov/MediaServiceCore.git"
+          git submodule sync --recursive
+          git submodule update --init --recursive
+          git -C SharedModules remote set-url origin https://github.com/mahmoudmardini-sw/SharedModules.git
+          git -C MediaServiceCore remote set-url origin https://github.com/mahmoudmardini-sw/MediaServiceCore.git
+
+      - name: Detect new upstream stable release
+        id: detect
+        env:
+          FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
+          UPSTREAM_TAG_INPUT: ${{ inputs.upstream_tag || '' }}
+        run: python3 scripts/upstream_release.py detect --state "$STATE_PATH" --output "$GITHUB_OUTPUT"
+
+      - name: Prepare automated upstream merge
+        if: steps.detect.outputs.skip != 'true' && steps.detect.outputs.need_merge == 'true'
+        env:
+          FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
+        run: python3 scripts/upstream_release.py prepare --state "$STATE_PATH"
+
+      - name: Validate fork release configuration
+        if: steps.detect.outputs.skip != 'true'
+        run: python3 scripts/upstream_release.py validate --state "$STATE_PATH"
+
+      - name: Set up JDK 17
+        if: steps.detect.outputs.skip != 'true'
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Configure release signing
+        if: steps.detect.outputs.skip != 'true'
+        env:
+          FORK_KEYSTORE_BASE64: ${{ secrets.FORK_KEYSTORE_BASE64 }}
+          FORK_KEYSTORE_PASSWORD: ${{ secrets.FORK_KEYSTORE_PASSWORD }}
+          FORK_KEY_ALIAS: ${{ secrets.FORK_KEY_ALIAS }}
+          FORK_KEY_PASSWORD: ${{ secrets.FORK_KEY_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import base64
+          import os
+          import pathlib
+
+          workspace = pathlib.Path(os.environ["GITHUB_WORKSPACE"])
+          key_path = workspace / "key.jks"
+          key_path.write_bytes(base64.b64decode(os.environ["FORK_KEYSTORE_BASE64"].strip()))
+          os.chmod(key_path, 0o600)
+
+          props = [
+              f"storeFile={key_path}",
+              f"storePassword={os.environ['FORK_KEYSTORE_PASSWORD']}",
+              f"keyAlias={os.environ['FORK_KEY_ALIAS']}",
+              f"keyPassword={os.environ['FORK_KEY_PASSWORD']}",
+          ]
+          props_path = workspace / "keystore.properties"
+          props_path.write_text("\n".join(props) + "\n", encoding="utf-8")
+          os.chmod(props_path, 0o600)
+          PY
+
+      - name: Build signed stable release
+        if: steps.detect.outputs.skip != 'true'
+        run: |
+          chmod +x gradlew
+          ./gradlew :smarttubetv:assembleStstableRelease --no-daemon --console=plain --stacktrace
+
+      - name: Verify APKs and generate manifest
+        if: steps.detect.outputs.skip != 'true'
+        run: python3 scripts/upstream_release.py package --state "$STATE_PATH" --output-dir "$DIST_DIR"
+
+      - name: Push merge commit, submodule branches and tag
+        if: steps.detect.outputs.skip != 'true'
+        env:
+          FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
+        run: python3 scripts/upstream_release.py push --state "$STATE_PATH"
+
+      - name: Publish GitHub Release and upload assets
+        if: steps.detect.outputs.skip != 'true'
+        env:
+          FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
+        run: python3 scripts/upstream_release.py release --state "$STATE_PATH" --output-dir "$DIST_DIR"
+
+      - name: Verify latest manifest and release assets
+        if: steps.detect.outputs.skip != 'true'
+        env:
+          FORK_RELEASE_TOKEN: ${{ secrets.FORK_RELEASE_TOKEN }}
+        run: python3 scripts/upstream_release.py verify --state "$STATE_PATH" --output-dir "$DIST_DIR"

@@ -31,9 +31,69 @@ What this fork adds on top of upstream:
 | `origin`   | https://github.com/mahmoudmardini-sw/SmartTube    |
 | `yuliskov` | https://github.com/yuliskov/SmartTube (upstream)  |
 
-## Merging an upstream release
+## Automated upstream stable releases (GitHub Actions)
 
-Helper script (recommended):
+`.github/workflows/auto-upstream-release.yml` runs every 6 hours (UTC) and can also be
+started manually from **Actions → Auto upstream stable release → Run workflow** (optionally
+passing a specific upstream stable tag such as `33.01s`).
+
+What it does when a new upstream stable release appears:
+
+1. Finds the newest published non-prerelease `yuliskov/SmartTube` release whose tag looks like
+   `N.Ns` (for example `33.01s`). If `v<N.N>-fork` is already published with all assets, it
+   exits without doing anything.
+2. Re-applies the fork commits to new `fix/hardening-<version>` branches in the fork
+   submodules on top of any new upstream submodule pins, then merges the upstream tag into the
+   fork and resolves **only** submodule-pointer conflicts automatically.
+   - If there is any code/resource conflict, or a fork submodule commit does not cherry-pick
+     cleanly, the workflow stops with an error and a step summary listing the conflicted paths.
+     Nothing is pushed and no release is published.
+   - To recover from a conflict: resolve it manually following the table below, push the merge
+     to `master` (and any new submodule branches to their forks), then re-run the workflow.
+     Since the upstream tag is then already an ancestor of `master`, the workflow skips the
+     merge and continues with build/sign/publish.
+3. Validates that `smarttubetv/build.gradle` still has `org.smarttube.stable` and the upstream
+   version, that `update_urls.xml` still points at the fork manifest (and beta stays empty),
+   and that `.gitmodules` still points at the fork submodules.
+4. Builds `:smarttubetv:assembleStstableRelease` with JDK 17 and the fork signing key from
+   repository secrets.
+5. Verifies all four APKs: package `org.smarttube.stable`, upstream `versionCode`/`versionName`,
+   `REQUEST_INSTALL_PACKAGES`, and signing certificate SHA-256.
+6. Generates `smarttube_stable.json` (with tag-specific ABI URLs and English/Arabic changelogs)
+   and release notes.
+7. Pushes the new submodule fork branches first, then atomically pushes `master`,
+   `merge/<version>` and `v<version>-fork`.
+8. Creates/updates the GitHub Release, uploads all four APKs plus `smarttube_stable.json`,
+   publishes it as latest, and verifies that
+   `https://github.com/mahmoudmardini-sw/SmartTube/releases/latest/download/smarttube_stable.json`
+   returns the new version and that every APK URL downloads with the expected size.
+
+### Required repository secrets
+
+Add these under **GitHub → Settings → Secrets and variables → Actions → New repository secret**:
+
+| Secret | Value |
+| ------ | ----- |
+| `FORK_RELEASE_TOKEN` | Classic GitHub PAT for `mahmoudmardini-sw` with **`repo`** and **`workflow`** scopes (needed to push submodule forks and releases). Renew it before expiry. |
+| `FORK_KEYSTORE_BASE64` | Base64 of `C:/Users/mahmo/.smarttube/signing/debug.keystore` (never commit it) |
+| `FORK_KEYSTORE_PASSWORD` | `storePassword` from `keystore.properties` |
+| `FORK_KEY_ALIAS` | `keyAlias` from `keystore.properties` |
+| `FORK_KEY_PASSWORD` | `keyPassword` from `keystore.properties` |
+
+You can copy the keystore base64 to the clipboard without printing it:
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('C:\Users\mahmo\.smarttube\signing\debug.keystore')) | Set-Clipboard
+```
+
+The workflow masks secrets in logs and deletes the temporary keystore with the runner. The
+automation helper script is `scripts/upstream_release.py`; its subcommands can also be run
+locally for testing (`detect`, `validate`, `package`, `verify` work without the token when the
+repository is public).
+
+## Merging an upstream release manually
+
+Helper script (local/manual path):
 
 ```powershell
 pwsh ./scripts/merge-upstream.ps1 -Tag 32.99s -Branch merge/32.99
