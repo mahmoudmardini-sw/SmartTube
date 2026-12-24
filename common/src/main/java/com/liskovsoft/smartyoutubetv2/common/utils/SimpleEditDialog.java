@@ -1,7 +1,10 @@
 package com.liskovsoft.smartyoutubetv2.common.utils;
 
 import android.content.Context;
+import android.graphics.Rect;
+import android.os.Build;
 import android.text.InputType;
+import android.text.method.TransformationMethod;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -61,15 +64,35 @@ public class SimpleEditDialog {
 
         EditText editField = contentView.findViewById(R.id.simple_edit_value);
         if (isPassword) {
-            editField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+            // Always mask the password while typing. Some TV keyboards/IMEs briefly show the
+            // typed character or switch the field to visible-password mode when only the
+            // platform password variation is used, so force a fixed bullet transformation and
+            // disable suggestions/autofill/extracted text.
+            editField.setInputType(InputType.TYPE_CLASS_TEXT
+                    | InputType.TYPE_TEXT_VARIATION_PASSWORD
+                    | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            editField.setTransformationMethod(new MaskedTransformationMethod());
+
+            int imeOptions = editField.getImeOptions()
+                    | EditorInfo.IME_FLAG_NO_EXTRACT_UI
+                    | EditorInfo.IME_FLAG_NO_FULLSCREEN;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                imeOptions |= EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING;
+                editField.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+            }
+            editField.setImeOptions(imeOptions);
+            editField.setSaveEnabled(false);
+            editField.setLongClickable(false);
+            editField.setTextIsSelectable(false);
         }
         KeyHelpers.fixShowKeyboard(editField);
 
-        editField.setText(defaultValue);
+        // Never pre-fill a password field.
+        editField.setText(isPassword ? "" : defaultValue);
         editField.setHint(dialogHint);
         editField.setNextFocusDownId(android.R.id.button1); // OK button
 
-        if (defaultValue != null) { // move cursor to the end
+        if (!isPassword && defaultValue != null) { // move cursor to the end
             editField.setSelection(defaultValue.length());
         }
 
@@ -121,6 +144,10 @@ public class SimpleEditDialog {
 
             if (dismiss) {
                 configDialog.dismiss();
+            } else if (isPassword) {
+                // Wrong password: clear the entry so it has to be typed again.
+                editField.setText("");
+                editField.requestFocus();
             }
         });
 
@@ -250,5 +277,35 @@ public class SimpleEditDialog {
             dots.append('\u2022').append(' ');
         }
         dotsDisplay.setText(dots.toString().trim());
+    }
+
+    /**
+     * Replaces every entered character with a bullet, regardless of the keyboard state.
+     * Unlike the platform transformation it can never fall back to showing the real text.
+     */
+    private static class MaskedTransformationMethod implements TransformationMethod {
+        @Override
+        public CharSequence getTransformation(CharSequence source, View view) {
+            if (source == null) {
+                return null;
+            }
+
+            int length = source.length();
+            if (length == 0) {
+                return "";
+            }
+
+            char[] bullets = new char[length];
+            for (int i = 0; i < length; i++) {
+                bullets[i] = '\u2022';
+            }
+
+            return new String(bullets);
+        }
+
+        @Override
+        public void onFocusChanged(View view, CharSequence sourceText, boolean focused, int direction, Rect previouslyFocusedRect) {
+            // NOP
+        }
     }
 }

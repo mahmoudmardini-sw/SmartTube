@@ -831,4 +831,8 @@
     <string name="watch_time_today">مشاهدة اليوم: %1$s من %2$s</string>
     <string name="watch_time_today_unlimited">مشاهدة اليوم: %s</string>
     <string name="wrong_pin">رمز خاطئ</string>
+    <string name="home_latest_row">أحدث الفيديوهات من قنواتك</string>
+    <string name="home_continue_watching_row">كمّل مشاهدة</string>
+    <string name="smart_home">الصفحة الرئيسية الذكية (أحدث الفيديوهات ومتابعة المشاهدة أولاً)</string>
+    <string name="wrong_password">كلمة المرور غير صحيحة، حاول مرة أخرى</string>
 </resources>

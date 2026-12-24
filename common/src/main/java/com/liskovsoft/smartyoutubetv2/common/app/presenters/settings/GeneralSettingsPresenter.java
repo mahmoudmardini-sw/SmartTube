@@ -82,6 +82,7 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
 
         appendBootToSection(settingsPresenter);
         appendEnabledSections(settingsPresenter);
+        appendSmartHome(settingsPresenter);
         appendContextMenuItemsCategory(settingsPresenter);
         appendHideContent(settingsPresenter);
         appendAppExitCategory(settingsPresenter);
@@ -114,6 +115,19 @@ public class GeneralSettingsPresenter extends BasePresenter<Void> {
         }
 
         settingsPresenter.appendCheckedCategory(getContext().getString(R.string.side_panel_sections), options);
+    }
+
+    private void appendSmartHome(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.appendSingleSwitch(UiOptionItem.from(
+                getContext().getString(R.string.smart_home),
+                option -> {
+                    mGeneralData.setSmartHomeEnabled(option.isSelected());
+                    BrowsePresenter presenter = BrowsePresenter.instance(getContext());
+                    if (presenter.isHomeSection()) {
+                        presenter.refresh(false);
+                    }
+                },
+                mGeneralData.isSmartHomeEnabled()));
     }
 
     private void appendHideContent(AppDialogPresenter settingsPresenter) {

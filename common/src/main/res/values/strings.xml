@@ -822,6 +822,10 @@
     <string name="player_error_recovering">Playback error occurred. Trying to recover…</string>
     <string name="player_error_give_up">Playback error occurred. Please try again later.</string>
     <string name="player_error_title">Playback error</string>
+    <string name="home_latest_row">Latest from your subscriptions</string>
+    <string name="home_continue_watching_row">Continue watching</string>
+    <string name="smart_home">Smart Home: latest subscriptions and continue watching first</string>
+    <string name="wrong_password">Wrong password, try again</string>
     <plurals name="hours">
         <item quantity="one">%s hour</item>
         <item quantity="other">%s hours</item>

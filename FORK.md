@@ -11,6 +11,14 @@ What this fork adds on top of upstream:
   videos, plus “hide this row/channel from Home” in the video context menu. Hidden rows and
   channels can be restored from **Settings → General → Hide unwanted content**. All Home hide
   state is local and per profile (`hidden_home_data`); it never changes the YouTube account.
+- **Smart Home** — the Home feed starts with “Latest from your subscriptions” (newest uploads,
+  respecting the Home hide shortcuts/watch filters and the Home context menu actions) and
+  “Continue watching” (partially watched videos from local history), followed by the regular
+  personalized YouTube Home rows. Toggle in **Settings → General → Smart Home**; Home also
+  auto-refreshes every 30 minutes. Both extra rows are local and profile-scoped.
+- **Masked password entry** — account password dialogs always render bullets while typing
+  (custom transformation, no suggestions/autofill/extracted text), clear the field on a wrong
+  attempt and show a localized error message.
 - **Playback improvements** — quick chapter skipping with the Up button (exposed in
   **Settings → General → Key remapping** and translated to Arabic), chapter names in the skip
   toast, and localized Arabic playback recovery/error messages while technical details remain

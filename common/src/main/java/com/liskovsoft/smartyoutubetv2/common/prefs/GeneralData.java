@@ -93,6 +93,7 @@ public class GeneralData implements ProfileChangeListener {
     private boolean mChildModeSnapshotPopularSearchesDisabled;
     private int mChildModeSnapshotPlaybackMode;
     private boolean mHasChildModeSnapshot;
+    private boolean mIsSmartHomeEnabled;
     private final Runnable mPersistStateInt = this::persistStateInt;
 
     private GeneralData(Context context) {
@@ -578,6 +579,15 @@ public class GeneralData implements ProfileChangeListener {
         persistState();
     }
 
+    public boolean isSmartHomeEnabled() {
+        return mIsSmartHomeEnabled;
+    }
+
+    public void setSmartHomeEnabled(boolean enabled) {
+        mIsSmartHomeEnabled = enabled;
+        persistState();
+    }
+
     public int getDpadUpDownAction() {
         return mDpadUpDownAction;
     }
@@ -715,6 +725,7 @@ public class GeneralData implements ProfileChangeListener {
         mChildModeSnapshotPopularSearchesDisabled = Helpers.parseBoolean(split, 77, false);
         mChildModeSnapshotPlaybackMode = Helpers.parseInt(split, 78, 0);
         mHasChildModeSnapshot = Helpers.parseBoolean(split, 79, false);
+        mIsSmartHomeEnabled = Helpers.parseBoolean(split, 80, true);
     }
 
     public void persistNow() {
@@ -741,7 +752,8 @@ public class GeneralData implements ProfileChangeListener {
                 mIsRememberPinnedPositionEnabled, mSelectedItems, mIsFirstUseTooltipEnabled, mIsDeviceSpecificBackupEnabled, null,
                 null, mSearchExitShortcut, mGDriveBackupFreqDays, mLocalDriveBackupFreqDays, null,
                 mIsRemapSToSpeedToggleEnabled, mChildModeSnapshotTopButtons, mChildModeSnapshotMenuItems, mChildModeSnapshotPlayerButtons,
-                mChildModeSnapshotSuggestionsDisabled, mChildModeSnapshotPopularSearchesDisabled, mChildModeSnapshotPlaybackMode, mHasChildModeSnapshot));
+                mChildModeSnapshotSuggestionsDisabled, mChildModeSnapshotPopularSearchesDisabled, mChildModeSnapshotPlaybackMode, mHasChildModeSnapshot,
+                mIsSmartHomeEnabled));
     }
 
     @Override

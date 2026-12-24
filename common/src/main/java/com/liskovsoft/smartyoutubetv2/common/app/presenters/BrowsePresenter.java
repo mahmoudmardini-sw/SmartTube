@@ -18,6 +18,7 @@ import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
+import com.liskovsoft.smartyoutubetv2.common.app.models.data.HomeLocalGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Playlist;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsItem;
@@ -43,6 +44,7 @@ import com.liskovsoft.smartyoutubetv2.common.misc.AppDataSourceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.BrowseProcessorManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager.AccountChangeListener;
+import com.liskovsoft.smartyoutubetv2.common.misc.SmartHomeHelper;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.FamilyControlData;
@@ -62,6 +64,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import io.reactivex.Observable;
@@ -69,6 +72,7 @@ import io.reactivex.disposables.Disposable;
 
 public class BrowsePresenter extends BasePresenter<BrowseView> implements SectionPresenter, VideoGroupPresenter, AccountChangeListener {
     private static final String TAG = BrowsePresenter.class.getSimpleName();
+    private static final long HOME_REFRESH_INTERVAL_MS = 30 * 60 * 1_000;
     @SuppressLint("StaticFieldLeak")
     private static BrowsePresenter sInstance;
     private boolean mWasWatchTimeRemainingShown;
@@ -160,7 +164,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     private void refreshIfNeeded() {
-        if (getView() == null || !isHomeSection() || mLastUpdateTimeMs == -1 || System.currentTimeMillis() - mLastUpdateTimeMs < 3 * 60 * 60 * 1_000) {
+        if (getView() == null || !isHomeSection() || mLastUpdateTimeMs == -1 || System.currentTimeMillis() - mLastUpdateTimeMs < HOME_REFRESH_INTERVAL_MS) {
             return;
         }
 
@@ -230,7 +234,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     private void initRowAndGridMapping() {
-        mRowMapping.put(MediaGroup.TYPE_HOME, getContentService().getHomeObserve());
+        mRowMapping.put(MediaGroup.TYPE_HOME, createHomeObservable());
         mRowMapping.put(MediaGroup.TYPE_TRENDING, getContentService().getTrendingObserve());
         mRowMapping.put(MediaGroup.TYPE_KIDS_HOME, getContentService().getKidsHomeObserve());
         mRowMapping.put(MediaGroup.TYPE_SPORTS, getContentService().getSportsObserve());
@@ -246,6 +250,49 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         mGridMapping.put(MediaGroup.TYPE_CHANNEL_UPLOADS, getContentService().getSubscribedChannelsByNewContentObserve());
         mGridMapping.put(MediaGroup.TYPE_NOTIFICATIONS, getNotificationsService().getNotificationItemsObserve());
         mGridMapping.put(MediaGroup.TYPE_MY_VIDEOS, getContentService().getMyVideosObserve());
+    }
+
+    /**
+     * Smart Home: prepend the newest uploads from subscriptions and locally stored
+     * "Continue watching" videos before the regular YouTube Home rows. The extra rows are
+     * built from local data / one subscriptions request; failures fall back to normal Home.
+     */
+    private Observable<List<MediaGroup>> createHomeObservable() {
+        return Observable.defer(() -> {
+            Observable<List<MediaGroup>> regularHome = getContentService().getHomeObserve();
+
+            if (!getGeneralData().isSmartHomeEnabled() || !getSignInService().isSigned()) {
+                return regularHome;
+            }
+
+            final AtomicBoolean hasTopRows = new AtomicBoolean(false);
+
+            Observable<List<MediaGroup>> topRows = getContentService().getSubscriptionsObserve()
+                    .map(subscriptions -> {
+                        List<MediaGroup> rows = SmartHomeHelper.buildTopRows(getContext(), subscriptions);
+                        hasTopRows.set(!rows.isEmpty());
+                        return rows;
+                    })
+                    .onErrorResumeNext(error -> {
+                        Log.e(TAG, "Smart Home subscriptions error: %s", error.getMessage());
+                        List<MediaGroup> rows = SmartHomeHelper.buildLocalRows(getContext());
+                        hasTopRows.set(!rows.isEmpty());
+                        return Observable.just(rows);
+                    });
+
+            Observable<List<MediaGroup>> home = regularHome
+                    .onErrorResumeNext(error -> {
+                        if (hasTopRows.get()) {
+                            // Keep the rows that are already on screen instead of replacing
+                            // everything with an error screen.
+                            Log.e(TAG, "Smart Home feed error: %s", error.getMessage());
+                            return Observable.empty();
+                        }
+                        return Observable.error(error);
+                    });
+
+            return Observable.concat(topRows, home);
+        });
     }
 
     private void initPinnedSections() {
@@ -868,14 +915,19 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
             return;
         }
 
+        MediaGroup mediaGroup = group.getMediaGroup();
+
+        if (mediaGroup instanceof HomeLocalGroup) {
+            // Locally generated Home rows (e.g. Continue watching) have no remote continuation.
+            return;
+        }
+
         Log.d(TAG, "continueGroup: start continue group: " + group.getTitle());
 
         // Small amount of items == small load time. Loading bar are useless?
         if (showLoading) {
             getView().showProgressBar(true);
         }
-
-        MediaGroup mediaGroup = group.getMediaGroup();
 
         Observable<MediaGroup> continuation;
 

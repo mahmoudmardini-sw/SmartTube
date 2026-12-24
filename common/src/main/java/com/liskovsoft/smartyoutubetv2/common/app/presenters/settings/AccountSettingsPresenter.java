@@ -226,6 +226,7 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                         //onSuccess.run();
                         return true;
                     }
+                    MessageHelpers.showMessage(getContext(), R.string.wrong_password);
                     return false;
                 });
     }
@@ -248,6 +249,7 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                         //onSuccess.run();
                         return true;
                     }
+                    MessageHelpers.showMessage(getContext(), R.string.wrong_password);
                     return false;
                 });
     }
