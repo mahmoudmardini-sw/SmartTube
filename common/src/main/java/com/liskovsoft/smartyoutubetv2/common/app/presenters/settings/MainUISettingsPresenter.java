@@ -2,8 +2,12 @@ package com.liskovsoft.smartyoutubetv2.common.app.presenters.settings;
 
 import android.content.Context;
 import android.os.Build;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.ForegroundColorSpan;
 import android.util.TypedValue;
 import android.view.ContextThemeWrapper;
+import androidx.core.content.ContextCompat;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -101,8 +105,12 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
         List<OptionItem> styleOptions = new ArrayList<>();
 
         for (ColorScheme colorScheme : colorSchemes) {
+            CharSequence description = colorScheme.descriptionResId != 0
+                    ? getContext().getString(colorScheme.descriptionResId) : null;
+
             styleOptions.add(UiOptionItem.from(
-                    colorDot(colorScheme) + " " + getContext().getString(colorScheme.nameResId),
+                    themePreview(colorScheme),
+                    description,
                     option -> {
                         mMainUIData.setColorScheme(colorScheme);
                         mRestartApp = true;
@@ -114,17 +122,65 @@ public class MainUISettingsPresenter extends BasePresenter<Void> {
     }
 
     /**
-     * Colored dot previewing the scheme's accent color, resolved from the scheme's own theme.
+     * Palette preview for the theme picker: background, card and accent samples followed by
+     * the scheme name. Colors are resolved from the scheme's own theme so the preview always
+     * matches what the theme actually renders.
      */
-    private CharSequence colorDot(ColorScheme colorScheme) {
-        Context themedContext = new ContextThemeWrapper(getContext(), colorScheme.browseThemeResId);
-        TypedValue typedValue = new TypedValue();
+    private CharSequence themePreview(ColorScheme colorScheme) {
+        int themeResId = colorScheme.browseThemeResId;
+        if (themeResId <= 0) {
+            themeResId = Helpers.getResourceId("App.Theme.Leanback.Browse", "style", getContext());
+        }
+        Context themedContext = themeResId > 0
+                ? new ContextThemeWrapper(getContext(), themeResId)
+                : getContext();
 
-        if (themedContext.getTheme().resolveAttribute(android.R.attr.colorAccent, typedValue, true)) {
-            return Utils.color("● ", typedValue.data);
+        int background = resolveThemeColor(themedContext,
+                Helpers.getResourceId("shelfBackground", "attr", themedContext),
+                ContextCompat.getColor(getContext(), R.color.grey));
+        int card = resolveThemeColor(themedContext,
+                Helpers.getResourceId("cardDefaultBackground", "attr", themedContext),
+                background);
+        int accent = resolveThemeColor(themedContext,
+                android.R.attr.colorAccent,
+                ContextCompat.getColor(getContext(), R.color.light_blue));
+
+        SpannableStringBuilder preview = new SpannableStringBuilder();
+        appendColored(preview, "██", background);
+        preview.append(' ');
+        appendColored(preview, "██", card);
+        preview.append(' ');
+        appendColored(preview, "●", accent);
+        preview.append("  ").append(getContext().getString(colorScheme.nameResId));
+
+        return preview;
+    }
+
+    private static void appendColored(SpannableStringBuilder builder, String text, int color) {
+        int start = builder.length();
+        builder.append(text);
+        builder.setSpan(new ForegroundColorSpan(color), start, builder.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    private static int resolveThemeColor(Context context, int attrResId, int fallbackColor) {
+        if (attrResId == 0) {
+            return fallbackColor;
         }
 
-        return "";
+        TypedValue typedValue = new TypedValue();
+        if (!context.getTheme().resolveAttribute(attrResId, typedValue, true)) {
+            return fallbackColor;
+        }
+
+        if (typedValue.resourceId != 0) {
+            return ContextCompat.getColor(context, typedValue.resourceId);
+        }
+
+        if (typedValue.type >= TypedValue.TYPE_FIRST_COLOR_INT && typedValue.type <= TypedValue.TYPE_LAST_COLOR_INT) {
+            return typedValue.data;
+        }
+
+        return fallbackColor;
     }
 
     private void appendCardPreviews(AppDialogPresenter settingsPresenter) {

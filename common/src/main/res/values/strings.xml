@@ -834,4 +834,10 @@
         <item quantity="one">%s second</item>
         <item quantity="other">%s seconds</item>
     </plurals>
+    <string name="color_scheme_layali">Arabian Nights</string>
+    <string name="color_scheme_layali_desc">Deep indigo • warm gold</string>
+    <string name="color_scheme_sahara">Sahara</string>
+    <string name="color_scheme_sahara_desc">Warm charcoal • terracotta</string>
+    <string name="color_scheme_laylak">Laylak</string>
+    <string name="color_scheme_laylak_desc">Deep violet • lavender</string>
 </resources>

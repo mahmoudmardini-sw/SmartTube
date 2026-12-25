@@ -52,6 +52,27 @@
     <color name="scheme_blue_background">#33B5E5</color>
     <color name="scheme_blue_background_dark">#207EA1</color>
 
+    <!-- Layali Arabia color scheme (midnight indigo + warm gold) -->
+    <color name="scheme_layali_shelf_background_dark">#0B1020</color>
+    <color name="scheme_layali_brand_background_dark">#0F1528</color>
+    <color name="scheme_layali_card_background_dark">#151D33</color>
+    <color name="scheme_layali_accent">#E3B566</color>
+    <color name="scheme_layali_accent_light">#F3D9A4</color>
+
+    <!-- Sahara color scheme (warm charcoal + terracotta) -->
+    <color name="scheme_sahara_shelf_background_dark">#161210</color>
+    <color name="scheme_sahara_brand_background_dark">#1D1714</color>
+    <color name="scheme_sahara_card_background_dark">#241D19</color>
+    <color name="scheme_sahara_accent">#E08A5A</color>
+    <color name="scheme_sahara_accent_light">#F0B58E</color>
+
+    <!-- Laylak color scheme (deep violet + lavender) -->
+    <color name="scheme_laylak_shelf_background_dark">#120E1D</color>
+    <color name="scheme_laylak_brand_background_dark">#1A142B</color>
+    <color name="scheme_laylak_card_background_dark">#1F1833</color>
+    <color name="scheme_laylak_accent">#A78BFA</color>
+    <color name="scheme_laylak_accent_light">#C9B8FF</color>
+
     <!-- Vineyard -->
     <color name="black_87pc">#77000000</color>
     <color name="primary_dark">#00796B</color>

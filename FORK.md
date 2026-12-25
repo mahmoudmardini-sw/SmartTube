@@ -31,6 +31,10 @@ What this fork adds on top of upstream:
   layouts.
 - **Restyled settings UI** — floating rounded panels, accent-tinted focus highlights that follow
   the selected color scheme.
+- **Theme pack** — three extra dark palettes appended to the existing color schemes:
+  Arabian Nights (indigo + warm gold), Sahara (warm charcoal + terracotta) and Laylak
+  (violet + lavender). The theme picker shows a palette swatch (background/card/accent)
+  and a short description for each new theme.
 
 ## Remotes
 

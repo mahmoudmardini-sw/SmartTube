@@ -835,4 +835,10 @@
     <string name="home_continue_watching_row">كمّل مشاهدة</string>
     <string name="smart_home">الصفحة الرئيسية الذكية (أحدث الفيديوهات ومتابعة المشاهدة أولاً)</string>
     <string name="wrong_password">كلمة المرور غير صحيحة، حاول مرة أخرى</string>
+    <string name="color_scheme_layali">ليالي عربية</string>
+    <string name="color_scheme_layali_desc">نيلي داكن • ذهبي دافئ</string>
+    <string name="color_scheme_sahara">صحراء</string>
+    <string name="color_scheme_sahara_desc">فحمي دافئ • طيني</string>
+    <string name="color_scheme_laylak">ليلَك</string>
+    <string name="color_scheme_laylak_desc">بنفسجي داكن • لافندر</string>
 </resources>

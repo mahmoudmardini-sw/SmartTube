@@ -435,6 +435,27 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
                 "App.Theme.Leanback.Blue.OLED.Browse",
                 "App.Theme.Leanback.Blue.Preferences",
                 mContext));
+        mColorSchemes.add(new ColorScheme(
+                R.string.color_scheme_layali,
+                R.string.color_scheme_layali_desc,
+                "App.Theme.Layali.Player",
+                "App.Theme.Layali.Browse",
+                "App.Theme.Layali.Preferences",
+                mContext));
+        mColorSchemes.add(new ColorScheme(
+                R.string.color_scheme_sahara,
+                R.string.color_scheme_sahara_desc,
+                "App.Theme.Sahara.Player",
+                "App.Theme.Sahara.Browse",
+                "App.Theme.Sahara.Preferences",
+                mContext));
+        mColorSchemes.add(new ColorScheme(
+                R.string.color_scheme_laylak,
+                R.string.color_scheme_laylak_desc,
+                "App.Theme.Laylak.Player",
+                "App.Theme.Laylak.Browse",
+                "App.Theme.Laylak.Preferences",
+                mContext));
     }
 
     private void restoreState() {
@@ -518,6 +539,7 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
 
     public static class ColorScheme {
         public final int nameResId;
+        public final int descriptionResId;
         public final int playerThemeResId;
         public final int browseThemeResId;
         public final int settingsThemeResId;
@@ -527,7 +549,17 @@ public class MainUIData extends DataChangeBase implements ProfileChangeListener 
                            String browseTheme,
                            String settingsTheme,
                            Context context) {
+            this(nameResId, 0, playerTheme, browseTheme, settingsTheme, context);
+        }
+
+        public ColorScheme(int nameResId,
+                           int descriptionResId,
+                           String playerTheme,
+                           String browseTheme,
+                           String settingsTheme,
+                           Context context) {
             this.nameResId = nameResId;
+            this.descriptionResId = descriptionResId;
             this.playerThemeResId = Helpers.getResourceId(playerTheme, "style", context);
             this.browseThemeResId = Helpers.getResourceId(browseTheme, "style", context);
             this.settingsThemeResId = Helpers.getResourceId(settingsTheme, "style", context);

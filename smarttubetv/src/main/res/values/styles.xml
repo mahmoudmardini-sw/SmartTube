@@ -277,4 +277,94 @@
         <item name="android:progressDrawable">@drawable/progress_bar_semi_green</item>
     </style>
     <!--  End Color scheme: Green  -->
+
+    <!--  Color scheme: Layali Arabia (midnight indigo + warm gold)  -->
+    <style name="ProgressBarHorizontal.Gold" parent="@android:style/Widget.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/progress_bar_gold</item>
+    </style>
+    <style name="App.Theme.Layali.Player" parent="App.Theme.Leanback.Player">
+        <item name="playbackProgressPrimaryColor">@color/scheme_layali_accent</item>
+        <item name="playbackProgressSecondaryColor">@color/scheme_layali_accent_light</item>
+        <item name="playbackControlsIconHighlightColor">@color/scheme_layali_accent</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Gold</item>
+        <item name="shelfBackground">@color/scheme_layali_shelf_background_dark</item>
+        <item name="cardDefaultBackground">@color/scheme_layali_card_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_layali_accent</item>
+    </style>
+    <style name="App.Theme.Layali.Browse" parent="App.Theme.Leanback.Browse">
+        <item name="android:windowBackground">@color/scheme_layali_shelf_background_dark</item>
+        <item name="brandColor">@color/scheme_layali_brand_background_dark</item>
+        <item name="brandAccentColor">@color/scheme_layali_accent</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Gold</item>
+        <item name="shelfBackground">@color/scheme_layali_shelf_background_dark</item>
+        <item name="cardDefaultBackground">@color/scheme_layali_card_background_dark</item>
+        <item name="appLogo">@mipmap/app_logo_semi_grey</item>
+        <item name="android:colorPrimary" tools:targetApi="21">@color/scheme_layali_brand_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_layali_accent</item>
+    </style>
+    <style name="App.Theme.Layali.Preferences" parent="App.Theme.Leanback.Preferences">
+        <item name="android:colorPrimary" tools:targetApi="21">@color/scheme_layali_shelf_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_layali_accent</item>
+    </style>
+    <!--  End Color scheme: Layali Arabia  -->
+
+    <!--  Color scheme: Sahara (warm charcoal + terracotta)  -->
+    <style name="ProgressBarHorizontal.Terracotta" parent="@android:style/Widget.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/progress_bar_terracotta</item>
+    </style>
+    <style name="App.Theme.Sahara.Player" parent="App.Theme.Leanback.Player">
+        <item name="playbackProgressPrimaryColor">@color/scheme_sahara_accent</item>
+        <item name="playbackProgressSecondaryColor">@color/scheme_sahara_accent_light</item>
+        <item name="playbackControlsIconHighlightColor">@color/scheme_sahara_accent</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Terracotta</item>
+        <item name="shelfBackground">@color/scheme_sahara_shelf_background_dark</item>
+        <item name="cardDefaultBackground">@color/scheme_sahara_card_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_sahara_accent</item>
+    </style>
+    <style name="App.Theme.Sahara.Browse" parent="App.Theme.Leanback.Browse">
+        <item name="android:windowBackground">@color/scheme_sahara_shelf_background_dark</item>
+        <item name="brandColor">@color/scheme_sahara_brand_background_dark</item>
+        <item name="brandAccentColor">@color/scheme_sahara_accent</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Terracotta</item>
+        <item name="shelfBackground">@color/scheme_sahara_shelf_background_dark</item>
+        <item name="cardDefaultBackground">@color/scheme_sahara_card_background_dark</item>
+        <item name="appLogo">@mipmap/app_logo_semi_grey</item>
+        <item name="android:colorPrimary" tools:targetApi="21">@color/scheme_sahara_brand_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_sahara_accent</item>
+    </style>
+    <style name="App.Theme.Sahara.Preferences" parent="App.Theme.Leanback.Preferences">
+        <item name="android:colorPrimary" tools:targetApi="21">@color/scheme_sahara_shelf_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_sahara_accent</item>
+    </style>
+    <!--  End Color scheme: Sahara  -->
+
+    <!--  Color scheme: Laylak (deep violet + lavender)  -->
+    <style name="ProgressBarHorizontal.Lavender" parent="@android:style/Widget.ProgressBar.Horizontal">
+        <item name="android:progressDrawable">@drawable/progress_bar_lavender</item>
+    </style>
+    <style name="App.Theme.Laylak.Player" parent="App.Theme.Leanback.Player">
+        <item name="playbackProgressPrimaryColor">@color/scheme_laylak_accent</item>
+        <item name="playbackProgressSecondaryColor">@color/scheme_laylak_accent_light</item>
+        <item name="playbackControlsIconHighlightColor">@color/scheme_laylak_accent</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Lavender</item>
+        <item name="shelfBackground">@color/scheme_laylak_shelf_background_dark</item>
+        <item name="cardDefaultBackground">@color/scheme_laylak_card_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_laylak_accent</item>
+    </style>
+    <style name="App.Theme.Laylak.Browse" parent="App.Theme.Leanback.Browse">
+        <item name="android:windowBackground">@color/scheme_laylak_shelf_background_dark</item>
+        <item name="brandColor">@color/scheme_laylak_brand_background_dark</item>
+        <item name="brandAccentColor">@color/scheme_laylak_accent</item>
+        <item name="cardProgressStyle">@style/ProgressBarHorizontal.Lavender</item>
+        <item name="shelfBackground">@color/scheme_laylak_shelf_background_dark</item>
+        <item name="cardDefaultBackground">@color/scheme_laylak_card_background_dark</item>
+        <item name="appLogo">@mipmap/app_logo_semi_grey</item>
+        <item name="android:colorPrimary" tools:targetApi="21">@color/scheme_laylak_brand_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_laylak_accent</item>
+    </style>
+    <style name="App.Theme.Laylak.Preferences" parent="App.Theme.Leanback.Preferences">
+        <item name="android:colorPrimary" tools:targetApi="21">@color/scheme_laylak_shelf_background_dark</item>
+        <item name="android:colorAccent" tools:targetApi="21">@color/scheme_laylak_accent</item>
+    </style>
+    <!--  End Color scheme: Laylak  -->
 </resources>
