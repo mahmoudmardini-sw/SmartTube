@@ -20,9 +20,11 @@ What this fork adds on top of upstream:
   (custom transformation, no suggestions/autofill/extracted text), clear the field on a wrong
   attempt and show a localized error message.
 - **Account lock UX** — protect an account with a quick numeric PIN entered on the on-screen
-  keypad (or a password), choose how long an unlock is remembered (every launch, 15 minutes,
-  24 hours, or until locked manually), and lock it instantly from **Settings → Accounts**.
-  Repeated wrong attempts are throttled. The old password-only protection migrates automatically.
+  number pad only; remote number keys type immediately and OK/Enter submits right away. Choose
+  how long an unlock is remembered (every launch, 15 minutes, 24 hours, or until locked
+  manually), and lock it instantly from **Settings → Accounts**. Repeated wrong attempts are
+  throttled. Existing password-protected accounts keep working and can switch to a PIN from the
+  same screen.
 - **Family lock clarity & extensions** — playback blocking explains whether the daily limit, a
   channel limit (or both) was reached and offers a PIN-gated **Extend 15 minutes** action plus
   pause options; paused-family-control status shows the remaining minutes, and the app-access

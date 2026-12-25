@@ -187,6 +187,7 @@ public class SimpleEditDialog {
                     // Wrong PIN: reset the entry so the user can retry right away.
                     pinBuilder.setLength(0);
                     updateDots(dotsDisplay, 0);
+                    contentView.requestFocus();
                     MessageHelpers.showMessage(context, R.string.wrong_pin);
                 }
             }
@@ -225,20 +226,38 @@ public class SimpleEditDialog {
             if (digit >= 0) {
                 pinBuilder.append((char) ('0' + digit));
                 updateDots(dotsDisplay, pinBuilder.length());
+                // Keep focus on the dialog root after a physical digit so OK submits immediately.
+                contentView.requestFocus();
                 return true;
             }
 
             switch (keyCode) {
                 case KeyEvent.KEYCODE_DEL:
+                case KeyEvent.KEYCODE_FORWARD_DEL:
                     if (pinBuilder.length() > 0) {
                         pinBuilder.deleteCharAt(pinBuilder.length() - 1);
                     }
                     updateDots(dotsDisplay, pinBuilder.length());
+                    contentView.requestFocus();
                     return true;
-                case KeyEvent.KEYCODE_ENTER:
-                case KeyEvent.KEYCODE_NUMPAD_ENTER:
-                    submitPin.run();
+            }
+
+            if (KeyHelpers.isConfirmKey(keyCode)) {
+                if (event.getRepeatCount() > 0) {
                     return true;
+                }
+
+                View focused = configDialog.getCurrentFocus();
+
+                if (focused instanceof Button) {
+                    // Let a focused on-screen keypad/dialog button handle OK itself.
+                    return false;
+                }
+
+                // Root is focused (the normal case when digits were typed with the remote):
+                // OK/Enter submits right away.
+                submitPin.run();
+                return true;
             }
 
             return false;

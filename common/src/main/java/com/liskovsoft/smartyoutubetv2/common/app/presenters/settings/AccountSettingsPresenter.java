@@ -160,7 +160,7 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
 
         settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.protect_account_with_password), optionItem -> {
             if (optionItem.isSelected()) {
-                showProtectionTypeDialog(settingsPresenter);
+                startSetAccountPin(settingsPresenter);
             } else {
                 showRemovePasswordDialog(settingsPresenter);
             }
@@ -171,12 +171,12 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
         }
 
         int changeTitleResId = data.isAccountPinProtection()
-                ? R.string.change_account_pin : R.string.change_account_password;
+                ? R.string.change_account_pin : R.string.switch_to_account_pin;
         settingsPresenter.appendSingleButton(UiOptionItem.from(
                 getContext().getString(changeTitleResId),
                 optionItem -> {
                     settingsPresenter.closeDialog();
-                    askCurrentSecret(() -> showProtectionTypeDialog(settingsPresenter));
+                    askCurrentSecret(this::showSetAccountPinDialog);
                 }));
 
         appendLockTimeoutOptions(settingsPresenter, data);
@@ -217,34 +217,16 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
     }
 
     /**
-     * Lets the user choose the protection method. Called after the current settings dialog closes.
+     * Account protection is numeric-only and always uses the on-screen number pad.
+     * Called after the current settings dialog closes.
      */
-    private void showProtectionTypeDialog(AppDialogPresenter settingsPresenter) {
+    private void startSetAccountPin(AppDialogPresenter settingsPresenter) {
         settingsPresenter.closeDialog();
 
         Utils.postDelayed(() -> {
-            if (getContext() == null) {
-                return;
+            if (getContext() != null) {
+                showSetAccountPinDialog();
             }
-
-            AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
-            List<OptionItem> options = new ArrayList<>();
-
-            options.add(UiOptionItem.from(
-                    getContext().getString(R.string.account_protection_pin),
-                    optionItem -> {
-                        dialog.closeDialog();
-                        showSetAccountPinDialog();
-                    }));
-            options.add(UiOptionItem.from(
-                    getContext().getString(R.string.account_protection_password),
-                    optionItem -> {
-                        dialog.closeDialog();
-                        showAddPasswordDialog();
-                    }));
-
-            dialog.appendStringsCategory(getContext().getString(R.string.account_protection_type), options);
-            dialog.showDialog(getContext().getString(R.string.account_protection_type));
         }, 350);
     }
 
@@ -276,18 +258,6 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
     private void removeAccount(Account account) {
         getSignInService().removeAccount(account);
         BrowsePresenter.instance(getContext()).refresh(false);
-    }
-
-    private void showAddPasswordDialog() {
-        SimpleEditDialog.showPassword(
-                getContext(),
-                getContext().getString(R.string.enter_account_password),
-                null,
-                newValue -> {
-                    AccountsData.instance(getContext()).setAccountPassword(newValue);
-                    BrowsePresenter.instance(getContext()).updateSections();
-                    return true;
-                });
     }
 
     private void showSetAccountPinDialog() {

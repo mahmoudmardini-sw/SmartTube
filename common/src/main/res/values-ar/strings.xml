@@ -811,7 +811,7 @@
     <string name="pause_family_control_until_midnight">إيقاف التحكم العائلي مؤقتاً — حتى منتصف الليل</string>
     <string name="pin_locked_try_later">محاولات خاطئة كثيرة — حاول مجدداً بعد %d ثانية</string>
     <string name="pin_mismatch">الرمزان غير متطابقين، حاول مجدداً</string>
-    <string name="pin_remote_hint">استخدم أزرار الأرقام في الريموت أو لوحة الأرقام على الشاشة</string>
+    <string name="pin_remote_hint">اكتب الأرقام من الريموت أو لوحة الأرقام ثم اضغط موافق</string>
     <string name="pin_too_weak">يجب أن يكون الرمز 4 أرقام على الأقل وغير بديهي (مثل 0000، 1234)</string>
     <string name="schedule_end_time">وقت الانتهاء</string>
     <string name="schedule_start_time">وقت البدء</string>
@@ -847,10 +847,7 @@
     <string name="set_account_pin">حدد رمز PIN للحساب</string>
     <string name="confirm_account_pin">أكّد رمز PIN للحساب</string>
     <string name="change_account_pin">تغيير رمز PIN للحساب</string>
-    <string name="change_account_password">تغيير كلمة مرور الحساب</string>
-    <string name="account_protection_type">طريقة الحماية</string>
-    <string name="account_protection_pin">رمز PIN سريع (4 أرقام أو أكثر)</string>
-    <string name="account_protection_password">كلمة مرور</string>
+    <string name="switch_to_account_pin">التحويل إلى رمز PIN (لوحة أرقام)</string>
     <string name="account_lock_timeout">تذكّر فتح الحساب</string>
     <string name="account_lock_every_launch">كل مرة يفتح فيها التطبيق</string>
     <string name="account_lock_15_minutes">لمدة 15 دقيقة</string>

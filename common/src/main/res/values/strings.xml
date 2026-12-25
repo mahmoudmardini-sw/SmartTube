@@ -549,7 +549,7 @@
     <string name="cancel_pause">Resume family control now</string>
     <string name="change_pin">Change PIN</string>
     <string name="set_pin">Set PIN</string>
-    <string name="pin_remote_hint">Use the number keys on your remote or the on-screen keypad</string>
+    <string name="pin_remote_hint">Type digits with your remote or the keypad, then press OK</string>
     <string name="wrong_pin">Wrong PIN</string>
     <string name="pin_locked_try_later">Too many wrong PINs — try again in %d seconds</string>
     <string name="confirm_pin">Confirm PIN</string>
@@ -846,10 +846,7 @@
     <string name="set_account_pin">Set account PIN</string>
     <string name="confirm_account_pin">Confirm account PIN</string>
     <string name="change_account_pin">Change account PIN</string>
-    <string name="change_account_password">Change account password</string>
-    <string name="account_protection_type">Protection method</string>
-    <string name="account_protection_pin">Quick PIN (4+ digits)</string>
-    <string name="account_protection_password">Password</string>
+    <string name="switch_to_account_pin">Switch to PIN (number pad)</string>
     <string name="account_lock_timeout">Remember account unlock</string>
     <string name="account_lock_every_launch">Every app launch</string>
     <string name="account_lock_15_minutes">For 15 minutes</string>
