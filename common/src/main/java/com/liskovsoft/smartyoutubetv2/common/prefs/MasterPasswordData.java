@@ -230,6 +230,19 @@ public class MasterPasswordData {
         }
     }
 
+    /**
+     * Human-readable access window ("08:00–22:00") for lock prompts.
+     */
+    public String getLockWindowText() {
+        if (mLockStartMinutes == mLockEndMinutes) {
+            return "";
+        }
+
+        return String.format("%02d:%02d–%02d:%02d",
+                mLockStartMinutes / 60, mLockStartMinutes % 60,
+                mLockEndMinutes / 60, mLockEndMinutes % 60);
+    }
+
     private int getCurrentMinutesOfDay() {
         Calendar calendar = Calendar.getInstance();
         // Trusted clock: moving the system time must not unlock the app outside its window.

@@ -39,6 +39,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.MasterPasswordData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.TimeLimitData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
+import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 import io.reactivex.Observable;
 import io.reactivex.disposables.Disposable;
@@ -528,16 +529,25 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
             return;
         }
 
+        final Context context = getContext();
         mDialogPresenter.appendSingleButton(
-                UiOptionItem.from(getContext().getString(R.string.hide_home_row), optionItem -> {
+                UiOptionItem.from(context.getString(R.string.hide_home_row), optionItem -> {
                     hiddenHomeData.addHiddenRow(rowTitle);
-                    MessageHelpers.showMessage(getContext(), R.string.home_row_hidden);
                     if (mCallback != null) {
                         mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_HIDE_HOME_ROW);
                     } else {
-                        BrowsePresenter.instance(getContext()).refresh(false);
+                        BrowsePresenter.instance(context).refresh(false);
                     }
                     mDialogPresenter.closeDialog();
+                    Utils.postDelayed(() -> AppDialogUtil.showUndoDialog(
+                            context,
+                            context.getString(R.string.home_row_hidden),
+                            context.getString(R.string.undo_hidden_home_hint),
+                            () -> {
+                                HiddenHomeData.instance(context).removeHiddenRow(rowTitle);
+                                BrowsePresenter.instance(context).refresh(false);
+                                MessageHelpers.showMessage(context, R.string.undo_done);
+                            }), 350);
                 }));
     }
 
@@ -564,16 +574,25 @@ public class VideoMenuPresenter extends BaseMenuPresenter {
         }
 
         String finalChannelName = channelName;
+        final Context context = getContext();
         mDialogPresenter.appendSingleButton(
-                UiOptionItem.from(getContext().getString(R.string.hide_home_channel), optionItem -> {
+                UiOptionItem.from(context.getString(R.string.hide_home_channel), optionItem -> {
                     hiddenHomeData.addHiddenChannel(channelId, finalChannelName);
-                    MessageHelpers.showMessage(getContext(), R.string.home_channel_hidden);
                     if (mCallback != null) {
                         mCallback.onItemAction(mVideo, VideoMenuCallback.ACTION_HIDE_HOME_CHANNEL);
                     } else {
-                        BrowsePresenter.instance(getContext()).refresh(false);
+                        BrowsePresenter.instance(context).refresh(false);
                     }
                     mDialogPresenter.closeDialog();
+                    Utils.postDelayed(() -> AppDialogUtil.showUndoDialog(
+                            context,
+                            context.getString(R.string.home_channel_hidden),
+                            context.getString(R.string.undo_hidden_home_hint),
+                            () -> {
+                                HiddenHomeData.instance(context).removeHiddenChannel(channelId, finalChannelName);
+                                BrowsePresenter.instance(context).refresh(false);
+                                MessageHelpers.showMessage(context, R.string.undo_done);
+                            }), 350);
                 }));
     }
 

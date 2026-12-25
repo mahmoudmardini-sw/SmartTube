@@ -141,11 +141,12 @@ public class SplashPresenter extends BasePresenter<SplashView> {
 
     private void checkAccountPassword() {
         AccountsData data = AccountsData.instance(getContext());
-        // Block even if the password was accepted before
         if (data.getAccountPassword() != null) {
-            data.setPasswordAccepted(false);
-            PlaybackPresenter.instance(getContext()).forceFinish();
-            BrowsePresenter.instance(getContext()).updateSections();
+            data.checkOnLaunch();
+            if (!data.isPasswordAccepted()) {
+                PlaybackPresenter.instance(getContext()).forceFinish();
+                BrowsePresenter.instance(getContext()).updateSections();
+            }
         }
     }
 
@@ -366,7 +367,7 @@ public class SplashPresenter extends BasePresenter<SplashView> {
         } else {
             SimpleEditDialog.showPin(
                     getContext(),
-                    getContext().getString(R.string.enter_master_password),
+                    Utils.getAppLockTitle(getContext()),
                     newValue -> {
                         if (masterPasswordData.isPinValid(newValue)) {
                             onSuccess.run();

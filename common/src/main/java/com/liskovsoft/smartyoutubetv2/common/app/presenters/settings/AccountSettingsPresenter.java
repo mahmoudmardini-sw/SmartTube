@@ -19,6 +19,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.dialogs.AccountSelec
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AppPrefs;
+import com.liskovsoft.smartyoutubetv2.common.prefs.MasterPasswordData;
 import com.liskovsoft.smartyoutubetv2.common.utils.AppDialogUtil;
 import com.liskovsoft.smartyoutubetv2.common.utils.GlideIconFetcher;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
@@ -154,13 +155,97 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
     }
 
     private void appendProtectAccountWithPassword(AppDialogPresenter settingsPresenter) {
+        AccountsData data = AccountsData.instance(getContext());
+        boolean isProtected = data.getAccountPassword() != null;
+
         settingsPresenter.appendSingleSwitch(UiOptionItem.from(getContext().getString(R.string.protect_account_with_password), optionItem -> {
             if (optionItem.isSelected()) {
-                showAddPasswordDialog(settingsPresenter);
+                showProtectionTypeDialog(settingsPresenter);
             } else {
                 showRemovePasswordDialog(settingsPresenter);
             }
-        }, AccountsData.instance(getContext()).getAccountPassword() != null));
+        }, isProtected));
+
+        if (!isProtected) {
+            return;
+        }
+
+        int changeTitleResId = data.isAccountPinProtection()
+                ? R.string.change_account_pin : R.string.change_account_password;
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(changeTitleResId),
+                optionItem -> {
+                    settingsPresenter.closeDialog();
+                    askCurrentSecret(() -> showProtectionTypeDialog(settingsPresenter));
+                }));
+
+        appendLockTimeoutOptions(settingsPresenter, data);
+
+        settingsPresenter.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.lock_account_now),
+                optionItem -> {
+                    data.lockNow();
+                    settingsPresenter.closeDialog();
+                    BrowsePresenter.instance(getContext()).updateSections();
+                    MessageHelpers.showMessage(getContext(), R.string.account_locked_now);
+                }));
+    }
+
+    private void appendLockTimeoutOptions(AppDialogPresenter settingsPresenter, AccountsData data) {
+        List<OptionItem> options = new ArrayList<>();
+        int current = data.getLockTimeoutMode();
+
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.account_lock_every_launch),
+                option -> data.setLockTimeoutMode(AccountsData.LOCK_MODE_EVERY_LAUNCH),
+                current == AccountsData.LOCK_MODE_EVERY_LAUNCH));
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.account_lock_15_minutes),
+                option -> data.setLockTimeoutMode(AccountsData.LOCK_MODE_15_MINUTES),
+                current == AccountsData.LOCK_MODE_15_MINUTES));
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.account_lock_24_hours),
+                option -> data.setLockTimeoutMode(AccountsData.LOCK_MODE_24_HOURS),
+                current == AccountsData.LOCK_MODE_24_HOURS));
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.account_lock_until_manual),
+                option -> data.setLockTimeoutMode(AccountsData.LOCK_MODE_UNTIL_MANUAL),
+                current == AccountsData.LOCK_MODE_UNTIL_MANUAL));
+
+        settingsPresenter.appendRadioCategory(
+                getContext().getString(R.string.account_lock_timeout), options);
+    }
+
+    /**
+     * Lets the user choose the protection method. Called after the current settings dialog closes.
+     */
+    private void showProtectionTypeDialog(AppDialogPresenter settingsPresenter) {
+        settingsPresenter.closeDialog();
+
+        Utils.postDelayed(() -> {
+            if (getContext() == null) {
+                return;
+            }
+
+            AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+            List<OptionItem> options = new ArrayList<>();
+
+            options.add(UiOptionItem.from(
+                    getContext().getString(R.string.account_protection_pin),
+                    optionItem -> {
+                        dialog.closeDialog();
+                        showSetAccountPinDialog();
+                    }));
+            options.add(UiOptionItem.from(
+                    getContext().getString(R.string.account_protection_password),
+                    optionItem -> {
+                        dialog.closeDialog();
+                        showAddPasswordDialog();
+                    }));
+
+            dialog.appendStringsCategory(getContext().getString(R.string.account_protection_type), options);
+            dialog.showDialog(getContext().getString(R.string.account_protection_type));
+        }, 350);
     }
 
     private void appendSeparateSettings(AppDialogPresenter settingsPresenter) {
@@ -193,8 +278,7 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
         BrowsePresenter.instance(getContext()).refresh(false);
     }
 
-    private void showAddPasswordDialog(AppDialogPresenter settingsPresenter) {
-        settingsPresenter.closeDialog();
+    private void showAddPasswordDialog() {
         SimpleEditDialog.showPassword(
                 getContext(),
                 getContext().getString(R.string.enter_account_password),
@@ -202,7 +286,37 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                 newValue -> {
                     AccountsData.instance(getContext()).setAccountPassword(newValue);
                     BrowsePresenter.instance(getContext()).updateSections();
-                    //onSuccess.run();
+                    return true;
+                });
+    }
+
+    private void showSetAccountPinDialog() {
+        SimpleEditDialog.showPin(
+                getContext(),
+                getContext().getString(R.string.set_account_pin),
+                first -> {
+                    if (!MasterPasswordData.isPinAcceptable(first)) {
+                        MessageHelpers.showMessage(getContext(), R.string.pin_too_weak);
+                        return false;
+                    }
+
+                    SimpleEditDialog.showPin(
+                            getContext(),
+                            getContext().getString(R.string.confirm_account_pin),
+                            second -> {
+                                if (!first.equals(second)) {
+                                    MessageHelpers.showMessage(getContext(), R.string.pin_mismatch);
+                                    return false;
+                                }
+
+                                if (!AccountsData.instance(getContext()).setAccountPin(second)) {
+                                    MessageHelpers.showMessage(getContext(), R.string.pin_too_weak);
+                                    return false;
+                                }
+
+                                BrowsePresenter.instance(getContext()).updateSections();
+                                return true;
+                            });
                     return true;
                 });
     }
@@ -215,42 +329,112 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
         }
 
         settingsPresenter.closeDialog();
-        SimpleEditDialog.showPassword(
-                getContext(),
-                getContext().getString(R.string.enter_account_password),
-                null,
-                newValue -> {
-                    if (Utils.passwordMatch(password, newValue)) {
-                        AccountsData.instance(getContext()).setAccountPassword(null);
-                        BrowsePresenter.instance(getContext()).updateSections();
-                        //onSuccess.run();
-                        return true;
-                    }
-                    MessageHelpers.showMessage(getContext(), R.string.wrong_password);
-                    return false;
-                });
+        askCurrentSecret(() -> {
+            AccountsData.instance(getContext()).setAccountPassword(null);
+            BrowsePresenter.instance(getContext()).updateSections();
+        });
     }
 
-    public void showCheckPasswordDialog() {
-        String password = AccountsData.instance(getContext()).getAccountPassword();
+    private void askCurrentSecret(Runnable onSuccess) {
+        AccountsData data = AccountsData.instance(getContext());
 
-        if (password == null) {
+        if (data.getAccountPassword() == null) {
+            onSuccess.run();
             return;
         }
 
-        SimpleEditDialog.showPassword(
-                getContext(),
-                getContext().getString(R.string.enter_account_password),
-                null,
-                newValue -> {
-                    if (Utils.passwordMatch(password, newValue)) {
-                        AccountsData.instance(getContext()).setPasswordAccepted(true);
-                        BrowsePresenter.instance(getContext()).updateSections();
-                        //onSuccess.run();
+        if (data.isAccountPinProtection()) {
+            SimpleEditDialog.showPin(
+                    getContext(),
+                    getContext().getString(R.string.enter_account_pin),
+                    pin -> {
+                        long lockoutSec = data.getLockoutRemainingMs() / 1000;
+                        if (lockoutSec > 0) {
+                            MessageHelpers.showMessage(getContext(), getContext().getString(
+                                    R.string.pin_locked_try_later, lockoutSec));
+                            return false;
+                        }
+
+                        if (!data.verifyAccountSecret(pin)) {
+                            return false; // the PIN dialog shows "wrong PIN" and allows a retry
+                        }
+
+                        onSuccess.run();
                         return true;
-                    }
-                    MessageHelpers.showMessage(getContext(), R.string.wrong_password);
-                    return false;
-                });
+                    });
+        } else {
+            SimpleEditDialog.showPassword(
+                    getContext(),
+                    getContext().getString(R.string.enter_account_password),
+                    null,
+                    newValue -> {
+                        long lockoutSec = data.getLockoutRemainingMs() / 1000;
+                        if (lockoutSec > 0) {
+                            MessageHelpers.showMessage(getContext(), getContext().getString(
+                                    R.string.too_many_attempts_try_later, lockoutSec));
+                            return false;
+                        }
+
+                        if (!data.verifyAccountSecret(newValue)) {
+                            MessageHelpers.showMessage(getContext(), R.string.wrong_password);
+                            return false;
+                        }
+
+                        onSuccess.run();
+                        return true;
+                    });
+        }
+    }
+
+    public void showCheckPasswordDialog() {
+        AccountsData data = AccountsData.instance(getContext());
+
+        if (data.getAccountPassword() == null) {
+            return;
+        }
+
+        if (data.isAccountPinProtection()) {
+            SimpleEditDialog.showPin(
+                    getContext(),
+                    getContext().getString(R.string.enter_account_pin),
+                    newValue -> {
+                        long lockoutSec = data.getLockoutRemainingMs() / 1000;
+                        if (lockoutSec > 0) {
+                            MessageHelpers.showMessage(getContext(), getContext().getString(
+                                    R.string.pin_locked_try_later, lockoutSec));
+                            return false;
+                        }
+
+                        if (data.verifyAccountSecret(newValue)) {
+                            data.setPasswordAccepted(true);
+                            BrowsePresenter.instance(getContext()).updateSections();
+                            return true;
+                        }
+
+                        return false; // the PIN dialog shows "wrong PIN" and allows a retry
+                    });
+        } else {
+            SimpleEditDialog.showPassword(
+                    getContext(),
+                    getContext().getString(R.string.enter_account_password),
+                    null,
+                    newValue -> {
+                        long lockoutSec = data.getLockoutRemainingMs() / 1000;
+                        if (lockoutSec > 0) {
+                            MessageHelpers.showMessage(getContext(), getContext().getString(
+                                    R.string.too_many_attempts_try_later, lockoutSec));
+                            return false;
+                        }
+
+                        if (data.verifyAccountSecret(newValue)) {
+                            data.setPasswordAccepted(true);
+                            BrowsePresenter.instance(getContext()).updateSections();
+                            return true;
+                        }
+
+                        MessageHelpers.showMessage(getContext(), R.string.wrong_password);
+                        return false;
+                    });
+        }
     }
 }

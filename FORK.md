@@ -19,6 +19,17 @@ What this fork adds on top of upstream:
 - **Masked password entry** — account password dialogs always render bullets while typing
   (custom transformation, no suggestions/autofill/extracted text), clear the field on a wrong
   attempt and show a localized error message.
+- **Account lock UX** — protect an account with a quick numeric PIN entered on the on-screen
+  keypad (or a password), choose how long an unlock is remembered (every launch, 15 minutes,
+  24 hours, or until locked manually), and lock it instantly from **Settings → Accounts**.
+  Repeated wrong attempts are throttled. The old password-only protection migrates automatically.
+- **Family lock clarity & extensions** — playback blocking explains whether the daily limit, a
+  channel limit (or both) was reached and offers a PIN-gated **Extend 15 minutes** action plus
+  pause options; paused-family-control status shows the remaining minutes, and the app-access
+  lock prompt shows the allowed hours window.
+- **Undo and focus memory** — hiding a Home row or channel shows a short Undo dialog (with the
+  path to restore hidden items later). Browse remembers the focused card per section across
+  data refreshes, player round-trips and section switches.
 - **Playback improvements** — quick chapter skipping with the Up button (exposed in
   **Settings → General → Key remapping** and translated to Arabic), chapter names in the skip
   toast, and localized Arabic playback recovery/error messages while technical details remain

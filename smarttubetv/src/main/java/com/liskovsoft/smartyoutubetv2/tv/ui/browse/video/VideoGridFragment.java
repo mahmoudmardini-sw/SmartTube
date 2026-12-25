@@ -42,6 +42,7 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     private VideoCardPresenter mCardPresenter;
     private int mSelectedItemIndex = -1;
     private Video mSelectedItem;
+    private boolean mRestoringSelection;
     private float mVideoGridScale;
     private final Runnable mRestoreTask = this::restorePosition;
 
@@ -130,13 +131,16 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
 
         mSelectedItem = item;
         mSelectedItemIndex = -1;
+        mRestoringSelection = true;
+
+        Utils.postDelayed(() -> mRestoringSelection = false, 5_000);
 
         if (mGridAdapter != null) {
             int index = mGridAdapter.indexOfAlt(item);
 
             if (index != -1) {
                 setSelectedPosition(index);
-                mSelectedItem = null;
+                Utils.postDelayed(() -> mRestoringSelection = false, 250);
             }
         }
     }
@@ -194,8 +198,11 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     }
 
     private void restorePosition() {
-        setPosition(mSelectedItemIndex);
-        selectItem(mSelectedItem);
+        if (mSelectedItem != null) {
+            selectItem(mSelectedItem);
+        } else {
+            setPosition(mSelectedItemIndex);
+        }
 
         if ((mSelectedItemIndex == -1 && mSelectedItem == null) || mGridAdapter == null || mGridAdapter.size() > RESTORE_MAX_SIZE) {
             LoadingManager.showLoading(getContext(), false);
@@ -228,6 +235,11 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
         if (mGridAdapter != null) {
             // Fix: Invalid item position -1(-1). Item count:84 androidx.leanback.widget.VerticalGridView
             freeze(true);
+
+            if (mSelectedItem != null) {
+                mRestoringSelection = true;
+                Utils.postDelayed(() -> mRestoringSelection = false, 5_000);
+            }
 
             mGridAdapter.clear();
         }
@@ -279,6 +291,12 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
         public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
             if (item instanceof Video) {
+                // Remember the focused card so refreshes/rebuilds can return to it.
+                if (!mRestoringSelection) {
+                    mSelectedItem = (Video) item;
+                    mSelectedItemIndex = -1;
+                }
+
                 mBackgroundManager.setBackgroundFrom((Video) item);
 
                 mMainPresenter.onVideoItemSelected((Video) item);

@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.tv.ui.browse.video;
 
 import android.os.Bundle;
+import android.view.View;
 import android.widget.Toast;
 import androidx.annotation.Nullable;
 import androidx.leanback.app.RowsSupportFragment;
@@ -22,6 +23,7 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.interfaces.VideoGroupPresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
 import com.liskovsoft.smartyoutubetv2.tv.adapter.VideoGroupObjectAdapter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.presenter.ChannelHeaderPresenter.ChannelHeaderCallback;
@@ -51,6 +53,8 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private VideoCardPresenter mCardPresenter;
     private ShortsCardPresenter mShortsPresenter;
     private int mSelectedRowIndex = -1;
+    private Video mSelectedItem;
+    private boolean mRestoringSelection;
     private ChannelHeaderCallback mChannelHeaderCallback;
 
     @Override
@@ -65,6 +69,15 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         setupAdapter();
         setupEventListeners();
         applyPendingUpdates();
+    }
+
+    @Override
+    public void onViewCreated(View view, Bundle savedInstanceState) {
+        super.onViewCreated(view, savedInstanceState);
+
+        if (mSelectedItem != null) {
+            Utils.postDelayed(this::restorePosition, 150);
+        }
     }
 
     protected void addHeader(ChannelHeaderCallback callback) {
@@ -120,6 +133,12 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
         if (mVideoGroupAdapters != null) {
             mVideoGroupAdapters.clear();
+        }
+
+        if (mSelectedItem != null) {
+            // Keep the focused card so it is restored when the refreshed rows arrive.
+            mRestoringSelection = true;
+            scheduleRestoreReset();
         }
 
         // Reset the position (bug appeared after fragment been reused)
@@ -278,6 +297,11 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     }
 
     private void restorePosition() {
+        if (mSelectedItem != null) {
+            selectItemInternal(mSelectedItem);
+            return;
+        }
+
         setPosition(mSelectedRowIndex);
 
         // Maybe we don't need to load next group since all rows already fetched?
@@ -304,7 +328,72 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
     @Override
     public void selectItem(Video item) {
-        // NOP
+        if (item == null) {
+            return;
+        }
+
+        mSelectedItem = item;
+        mRestoringSelection = true;
+        scheduleRestoreReset();
+
+        if (!selectItemInternal(item)) {
+            mSelectedRowIndex = getSelectedPosition();
+        }
+    }
+
+    /**
+     * Finds the row containing the video and selects both the row and the card inside it.
+     */
+    private boolean selectItemInternal(Video item) {
+        if (mRowsAdapter == null || item == null || getVerticalGridView() == null) {
+            return false;
+        }
+
+        for (int rowIdx = 0; rowIdx < mRowsAdapter.size(); rowIdx++) {
+            Object rowObj = mRowsAdapter.get(rowIdx);
+
+            if (!(rowObj instanceof ListRow)) {
+                continue;
+            }
+
+            Object adapterObj = ((ListRow) rowObj).getAdapter();
+
+            if (!(adapterObj instanceof VideoGroupObjectAdapter)) {
+                continue;
+            }
+
+            int itemIdx = ((VideoGroupObjectAdapter) adapterObj).indexOfAlt(item);
+
+            if (itemIdx == -1) {
+                continue;
+            }
+
+            mSelectedRowIndex = rowIdx;
+            mRestoringSelection = true;
+            scheduleRestoreReset();
+
+            ListRowPresenter.SelectItemViewHolderTask task = new ListRowPresenter.SelectItemViewHolderTask(itemIdx);
+            task.setSmoothScroll(false);
+            task.setItemTask(new Presenter.ViewHolderTask() {
+                @Override
+                public void run(Presenter.ViewHolder holder) {
+                    mRestoringSelection = false;
+                }
+            });
+
+            setSelectedPosition(rowIdx, false, task);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void scheduleRestoreReset() {
+        Utils.postDelayed(() -> {
+            if (mRestoringSelection) {
+                mRestoringSelection = false;
+            }
+        }, 5_000);
     }
 
     /**
@@ -354,6 +443,11 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         public void onItemSelected(Presenter.ViewHolder itemViewHolder, Object item,
                                    RowPresenter.ViewHolder rowViewHolder, Row row) {
             if (item instanceof Video) {
+                if (!mRestoringSelection) {
+                    mSelectedItem = (Video) item;
+                    mSelectedRowIndex = getSelectedPosition();
+                }
+
                 mBackgroundManager.setBackgroundFrom((Video) item);
 
                 mMainPresenter.onVideoItemSelected((Video) item);

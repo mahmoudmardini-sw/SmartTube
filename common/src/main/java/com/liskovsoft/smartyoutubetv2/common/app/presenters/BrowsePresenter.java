@@ -87,6 +87,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     private final BrowseProcessorManager mBrowseProcessor;
     private final List<Disposable> mActions;
     private final Set<String> mHomeSeenVideoIds = new HashSet<>();
+    private final Map<Integer, Video> mSectionSelectedItems = new HashMap<>();
     private final Runnable mRefreshSection = this::refresh;
     private BrowseSection mCurrentSection;
     private Video mCurrentVideo;
@@ -184,13 +185,19 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     }
 
     private void restoreSelectedItems() {
-        if (getView() == null) {
+        if (getView() == null || mCurrentSection == null) {
             return;
         }
 
-        if ((isSubscriptionsSection() && getGeneralData().isRememberSubscriptionsPositionEnabled()) ||
-                (isPinnedSection() && getGeneralData().isRememberPinnedPositionEnabled())) {
-            getView().selectSectionItem(getGeneralData().getSelectedItem(mCurrentSection.getId()));
+        Video selected = mSectionSelectedItems.get(mCurrentSection.getId());
+
+        if (selected == null && ((isSubscriptionsSection() && getGeneralData().isRememberSubscriptionsPositionEnabled()) ||
+                (isPinnedSection() && getGeneralData().isRememberPinnedPositionEnabled()))) {
+            selected = getGeneralData().getSelectedItem(mCurrentSection.getId());
+        }
+
+        if (selected != null) {
+            getView().selectSectionItem(selected);
         }
     }
 
@@ -491,6 +498,10 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         }
 
         mCurrentVideo = item;
+
+        if (item != null && mCurrentSection != null) {
+            mSectionSelectedItems.put(mCurrentSection.getId(), item);
+        }
     }
 
     @Override
@@ -561,7 +572,7 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
     public void onSectionFocused(int sectionId) {
         saveSelectedItems(); // save previous state
         mCurrentSection = findSectionById(sectionId);
-        mCurrentVideo = null; // fast scroll through the sections (fix empty selected item)
+        mCurrentVideo = mCurrentSection != null ? mSectionSelectedItems.get(mCurrentSection.getId()) : null;
         updateCurrentSection();
         restoreSelectedItems(); // Don't place anywhere else
     }
@@ -1358,6 +1369,9 @@ public class BrowsePresenter extends BasePresenter<BrowseView> implements Sectio
         if (getView() == null) {
             return;
         }
+
+        mSectionSelectedItems.clear();
+        mCurrentVideo = null;
 
         initSectionMappings();
         updateChannelSorting();

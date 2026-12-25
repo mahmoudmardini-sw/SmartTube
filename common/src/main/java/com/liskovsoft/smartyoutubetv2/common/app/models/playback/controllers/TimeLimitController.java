@@ -1,6 +1,7 @@
 package com.liskovsoft.smartyoutubetv2.common.app.models.playback.controllers;
 
 import android.os.SystemClock;
+import android.text.TextUtils;
 
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
 import com.liskovsoft.smartyoutubetv2.common.R;
@@ -111,11 +112,12 @@ public class TimeLimitController extends BasePlayerController {
         if (reached) {
             boolean firstTime = !mWasLimitReached;
             mWasLimitReached = true;
-            stopPlayback();
+            String blockedTitle = getBlockedTitle();
+            stopPlayback(blockedTitle);
 
             if (firstTime) {
-                MessageHelpers.showLongMessage(getContext(), R.string.time_limit_reached);
-                showSnoozeDialog();
+                MessageHelpers.showLongMessage(getContext(), blockedTitle);
+                showSnoozeDialog(blockedTitle);
             }
         } else {
             mWasLimitReached = false;
@@ -155,36 +157,103 @@ public class TimeLimitController extends BasePlayerController {
     }
 
     private void stopPlayback() {
+        stopPlayback(getBlockedTitle());
+    }
+
+    private void stopPlayback(String title) {
         if (getPlayer() == null) {
             return;
         }
 
         stopTracking();
         getPlayer().setPlayWhenReady(false);
-        getPlayer().setTitle(getContext().getString(R.string.time_limit_reached));
+        getPlayer().setTitle(title);
         getPlayer().showOverlay(true);
+    }
+
+    /**
+     * Human-readable reason shown on the player overlay: daily limit, a channel limit, or both.
+     */
+    private String getBlockedTitle() {
+        TimeLimitData data = TimeLimitData.instance(getContext());
+        String channelId = getChannelId();
+        boolean totalReached = data.isTotalLimitReached();
+        boolean channelReached = data.isChannelLimitReached(channelId);
+
+        if (totalReached && channelReached) {
+            return getContext().getString(R.string.time_limit_blocked_both_short, getChannelName());
+        }
+
+        if (channelReached) {
+            return getContext().getString(R.string.time_limit_blocked_channel_short, getChannelName());
+        }
+
+        return getContext().getString(R.string.time_limit_blocked_daily_short);
+    }
+
+    private String getBlockedDetails() {
+        TimeLimitData data = TimeLimitData.instance(getContext());
+        String channelId = getChannelId();
+        boolean totalReached = data.isTotalLimitReached();
+        boolean channelReached = data.isChannelLimitReached(channelId);
+        StringBuilder details = new StringBuilder();
+
+        if (totalReached) {
+            details.append(getContext().getString(
+                    R.string.time_limit_blocked_daily_detail, data.getDailyLimitMinutes()));
+        }
+
+        if (channelReached) {
+            if (details.length() > 0) {
+                details.append('\n');
+            }
+            details.append(getContext().getString(
+                    R.string.time_limit_blocked_channel_detail, getChannelName(),
+                    data.getChannelLimitMinutes(channelId)));
+        }
+
+        if (details.length() == 0) {
+            details.append(getContext().getString(R.string.time_limit_reached));
+        }
+
+        return details.toString();
+    }
+
+    private String getChannelName() {
+        Video video = getVideo();
+        String name = video != null ? video.getAuthor() : null;
+        return TextUtils.isEmpty(name) ? getContext().getString(R.string.this_channel) : name;
     }
 
     /**
      * Offers the parent a PIN-gated way to extend the watch time or to pause family control.
      * Shown once per blocking episode (the transition detected in {@link #onTickle}).
      */
-    private void showSnoozeDialog() {
+    private void showSnoozeDialog(String title) {
         if (!MasterPasswordData.instance(getContext()).hasPin()) {
             return; // nothing to verify against, so don't tease the option
         }
 
         AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
 
-        dialog.appendSingleButton(UiOptionItem.from(getContext().getString(R.string.extend_with_password), optionItem -> {
-            dialog.closeDialog();
-            askPinAndShowOptions();
-        }));
+        dialog.appendHeader(getBlockedDetails());
 
-        dialog.showDialog(getContext().getString(R.string.time_limit_reached));
+        dialog.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.time_limit_extend_15_minutes), optionItem -> {
+                    dialog.closeDialog();
+                    askPin(this::grantExtension);
+                }));
+
+        dialog.appendSingleButton(UiOptionItem.from(
+                getContext().getString(R.string.family_control_more_options), optionItem -> {
+                    dialog.closeDialog();
+                    askPin(this::showSnoozeOptions);
+                }));
+
+        dialog.showDialog(title);
     }
 
-    private void askPinAndShowOptions() {
+    private void askPin(Runnable onSuccess) {
         SimpleEditDialog.showPin(
                 getContext(),
                 getContext().getString(R.string.enter_pin),
@@ -202,9 +271,35 @@ public class TimeLimitController extends BasePlayerController {
                         return false; // the dialog shows "wrong PIN" and allows a retry
                     }
 
-                    showSnoozeOptions();
+                    onSuccess.run();
                     return true;
                 });
+    }
+
+    /**
+     * Grants a one-time 15-minute extension for the limit that was hit and resumes playback.
+     */
+    private void grantExtension() {
+        TimeLimitData data = TimeLimitData.instance(getContext());
+        String channelId = getChannelId();
+        boolean totalReached = data.isTotalLimitReached();
+        boolean channelReached = data.isChannelLimitReached(channelId);
+        long extensionSec = 15 * 60L;
+
+        if (totalReached) {
+            data.addTotalBonusSeconds(extensionSec);
+        }
+
+        if (channelReached && channelId != null) {
+            data.addChannelBonusSeconds(channelId, extensionSec);
+        }
+
+        if (!totalReached && !channelReached) {
+            data.addTotalBonusSeconds(extensionSec);
+        }
+
+        MessageHelpers.showLongMessage(getContext(), getContext().getString(R.string.time_limit_extended_15_minutes));
+        resumePlayback();
     }
 
     private void showSnoozeOptions() {
@@ -215,7 +310,7 @@ public class TimeLimitController extends BasePlayerController {
         appendPauseButton(dialog, R.string.pause_family_control_until_midnight, -1);
         appendPauseButton(dialog, R.string.pause_family_control_day, 24);
 
-        dialog.showDialog(getContext().getString(R.string.time_limit_reached));
+        dialog.showDialog(getContext().getString(R.string.family_control_pause_options));
     }
 
     private void appendPauseButton(AppDialogPresenter dialog, int titleResId, int hours) {
@@ -227,8 +322,10 @@ public class TimeLimitController extends BasePlayerController {
                     : untilMidnightMs();
 
             FamilyControlData.instance(getContext()).pauseFamilyControl(untilMs);
+            long remainingMinutes = Math.max(1, (untilMs - System.currentTimeMillis() + 59_999) / 60_000);
             MessageHelpers.showLongMessage(getContext(), getContext().getString(
-                    R.string.family_control_paused_until, formatTime(untilMs)));
+                    R.string.family_control_paused_until, formatTime(untilMs))
+                    + " · " + getContext().getString(R.string.family_control_pause_remaining, remainingMinutes));
             resumePlayback();
         }));
     }

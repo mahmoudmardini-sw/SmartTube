@@ -1012,6 +1012,22 @@ public class AppDialogUtil {
         MessageHelpers.showMessage(context, context.getString(R.string.pinned_to_sidebar));
     }
 
+    /**
+     * Short-lived action dialog used as a TV-friendly "Undo" snackbar.
+     */
+    public static void showUndoDialog(Context context, String title, String hint, Runnable onUndo) {
+        AppDialogPresenter dialog = AppDialogPresenter.instance(context);
+        dialog.setCloseTimeoutMs(7_000);
+        if (hint != null) {
+            dialog.appendHeader(hint);
+        }
+        dialog.appendSingleButton(UiOptionItem.from(context.getString(R.string.undo), option -> {
+            dialog.closeDialog();
+            onUndo.run();
+        }));
+        dialog.showDialog(title);
+    }
+
     public static void showConfirmationDialog(Context context, String title, Runnable onConfirm) {
         showConfirmationDialog(context, title, onConfirm, () -> {});
     }

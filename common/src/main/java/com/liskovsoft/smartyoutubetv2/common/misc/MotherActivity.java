@@ -264,7 +264,7 @@ public class MotherActivity extends FragmentActivity {
 
         SimpleEditDialog.showPin(
                 this,
-                getString(R.string.enter_master_password),
+                Utils.getAppLockTitle(this),
                 pin -> {
                     if (data.isPinValid(pin)) {
                         unlocked[0] = true;

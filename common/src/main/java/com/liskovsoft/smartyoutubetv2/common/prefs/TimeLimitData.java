@@ -36,6 +36,9 @@ public class TimeLimitData implements ProfileChangeListener {
     private static final int FIELD_CHANNEL_USAGE = 4;
     private static final int FIELD_TRUSTED_WALL_MS = 5;
     private static final int FIELD_LAST_ELAPSED_MS = 6;
+    /** Extra time granted by a parent after hitting the limit (resets with the daily usage). */
+    private static final int FIELD_TOTAL_BONUS_SEC = 7;
+    private static final int FIELD_CHANNEL_BONUS_SEC = 8;
     /**
      * Wall-clock drift tolerated before a jump is treated as tampering (NTP corrections,
      * DST, the user fixing the clock by a few minutes).
@@ -52,6 +55,8 @@ public class TimeLimitData implements ProfileChangeListener {
     private String mUsageDate;
     private long mTotalUsageSec;
     private Map<String, Long> mChannelUsageSec;
+    private long mTotalBonusSec;
+    private Map<String, Long> mChannelBonusSec;
     /** Last trusted wall-clock time (epoch ms) and the elapsedRealtime anchor it was taken at. */
     private long mTrustedWallMs;
     private long mLastElapsedMs;
@@ -224,12 +229,12 @@ public class TimeLimitData implements ProfileChangeListener {
 
     public boolean isTotalLimitReached() {
         int limitMinutes = getDailyLimitMinutes();
-        return limitMinutes > 0 && getTotalWatchSeconds() >= limitMinutes * 60L;
+        return limitMinutes > 0 && getTotalWatchSeconds() >= limitMinutes * 60L + mTotalBonusSec;
     }
 
     public boolean isChannelLimitReached(String channelId) {
         int limitMinutes = getChannelLimitMinutes(channelId);
-        return limitMinutes > 0 && getChannelWatchSeconds(channelId) >= limitMinutes * 60L;
+        return limitMinutes > 0 && getChannelWatchSeconds(channelId) >= limitMinutes * 60L + getChannelBonusSec(channelId);
     }
 
     /**
@@ -243,7 +248,7 @@ public class TimeLimitData implements ProfileChangeListener {
             return Long.MAX_VALUE;
         }
 
-        return limitMinutes * 60L - getTotalWatchSeconds();
+        return limitMinutes * 60L + mTotalBonusSec - getTotalWatchSeconds();
     }
 
     /**
@@ -257,7 +262,43 @@ public class TimeLimitData implements ProfileChangeListener {
             return Long.MAX_VALUE;
         }
 
-        return limitMinutes * 60L - getChannelWatchSeconds(channelId);
+        return limitMinutes * 60L + getChannelBonusSec(channelId) - getChannelWatchSeconds(channelId);
+    }
+
+    /**
+     * Grants extra daily watch time (used by the PIN-gated "extend 15 minutes" action).
+     */
+    public synchronized void addTotalBonusSeconds(long seconds) {
+        if (seconds <= 0) {
+            return;
+        }
+
+        resetIfNeeded();
+        mTotalBonusSec += seconds;
+        persistNow();
+    }
+
+    /**
+     * Grants extra watch time for one channel (PIN-gated extension).
+     */
+    public synchronized void addChannelBonusSeconds(String channelId, long seconds) {
+        if (channelId == null || seconds <= 0) {
+            return;
+        }
+
+        resetIfNeeded();
+        Long current = mChannelBonusSec.get(channelId);
+        mChannelBonusSec.put(channelId, (current != null ? current : 0L) + seconds);
+        persistNow();
+    }
+
+    private long getChannelBonusSec(String channelId) {
+        if (channelId == null || mChannelBonusSec == null) {
+            return 0;
+        }
+
+        Long bonus = mChannelBonusSec.get(channelId);
+        return bonus != null ? bonus : 0;
     }
 
     private void resetIfNeeded() {
@@ -269,6 +310,8 @@ public class TimeLimitData implements ProfileChangeListener {
                     mUsageDate = today;
                     mTotalUsageSec = 0;
                     mChannelUsageSec = new HashMap<>();
+                    mTotalBonusSec = 0;
+                    mChannelBonusSec = new HashMap<>();
                     persistState();
                 }
             }
@@ -348,7 +391,7 @@ public class TimeLimitData implements ProfileChangeListener {
     private String buildPayload() {
         return Helpers.mergeData(
                 FORMAT_VERSION, mDailyLimitMinutes, mChannelLimits, mUsageDate, mTotalUsageSec, mChannelUsageSec,
-                mTrustedWallMs, mLastElapsedMs);
+                mTrustedWallMs, mLastElapsedMs, mTotalBonusSec, mChannelBonusSec);
     }
 
     private synchronized void restoreState() {
@@ -365,6 +408,8 @@ public class TimeLimitData implements ProfileChangeListener {
         mChannelUsageSec = Helpers.parseMap(split, o + FIELD_CHANNEL_USAGE, Helpers::parseStr, Helpers::parseLong);
         mTrustedWallMs = Helpers.parseLong(split, o + FIELD_TRUSTED_WALL_MS, 0);
         mLastElapsedMs = Helpers.parseLong(split, o + FIELD_LAST_ELAPSED_MS, 0);
+        mTotalBonusSec = Helpers.parseLong(split, o + FIELD_TOTAL_BONUS_SEC, 0);
+        mChannelBonusSec = Helpers.parseMap(split, o + FIELD_CHANNEL_BONUS_SEC, Helpers::parseStr, Helpers::parseLong);
 
         if (mChannelLimits == null) {
             mChannelLimits = new ArrayList<>();
@@ -372,6 +417,10 @@ public class TimeLimitData implements ProfileChangeListener {
 
         if (mChannelUsageSec == null) {
             mChannelUsageSec = new HashMap<>();
+        }
+
+        if (mChannelBonusSec == null) {
+            mChannelBonusSec = new HashMap<>();
         }
     }
 

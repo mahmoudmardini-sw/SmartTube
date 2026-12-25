@@ -75,9 +75,13 @@ public class FamilyControlSettingsPresenter extends BasePresenter<Void> {
      * Status line + early-resume action shown while a parent-granted pause is active.
      */
     private void appendPauseStatus(AppDialogPresenter presenter, FamilyControlData data) {
-        String until = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(data.getPausedUntilMs()));
+        long pausedUntilMs = data.getPausedUntilMs();
+        String until = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(pausedUntilMs));
+        long remainingMinutes = Math.max(1, (pausedUntilMs - System.currentTimeMillis() + 59_999) / 60_000);
 
-        presenter.appendHeader(getContext().getString(R.string.family_control_paused_until, until));
+        String status = getContext().getString(R.string.family_control_paused_until, until)
+                + " · " + getContext().getString(R.string.family_control_pause_remaining, remainingMinutes);
+        presenter.appendHeader(status);
 
         presenter.appendSingleButton(UiOptionItem.from(getContext().getString(R.string.cancel_pause), optionItem -> {
             data.cancelPause();

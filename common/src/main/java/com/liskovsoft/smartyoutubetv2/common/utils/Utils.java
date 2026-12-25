@@ -90,6 +90,7 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.GeneralData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.HiddenPrefs;
 import com.liskovsoft.smartyoutubetv2.common.prefs.MainUIData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.MasterPasswordData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.PlayerTweaksData;
 import com.liskovsoft.smartyoutubetv2.common.prefs.RemoteControlData;
@@ -158,6 +159,19 @@ public class Utils {
     private static Boolean sGlobalVolumeFixed;
     private static int sCurrentVolume = -1;
     private static final Runnable sForceFinishTheApp = () -> Runtime.getRuntime().exit(0);
+
+    /**
+     * Title for the app access PIN prompt, explaining the allowed hours when one is configured.
+     */
+    public static String getAppLockTitle(Context context) {
+        String window = MasterPasswordData.instance(context).getLockWindowText();
+
+        if (window.isEmpty()) {
+            return context.getString(R.string.app_locked_now);
+        }
+
+        return context.getString(R.string.app_locked_outside_hours, window);
+    }
 
     public static void displayShareVideoDialog(Context context, String videoId) {
         displayShareVideoDialog(context, videoId, 0);
