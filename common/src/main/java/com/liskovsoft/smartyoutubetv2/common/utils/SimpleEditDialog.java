@@ -3,8 +3,9 @@ package com.liskovsoft.smartyoutubetv2.common.utils;
 import android.content.Context;
 import android.graphics.Rect;
 import android.os.Build;
+import android.text.GetChars;
 import android.text.InputType;
-import android.text.method.TransformationMethod;
+import android.text.method.PasswordTransformationMethod;
 import android.view.KeyEvent;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -281,31 +282,71 @@ public class SimpleEditDialog {
 
     /**
      * Replaces every entered character with a bullet, regardless of the keyboard state.
-     * Unlike the platform transformation it can never fall back to showing the real text.
+     * Unlike the platform transformation it never reveals the active/last typed character.
+     * <p>
+     * The returned CharSequence must wrap the live Editable (not copy it): TextView only calls
+     * getTransformation() once per setText(), so a snapshot would not grow while the user types
+     * and the layout/cursor indices would no longer match the real text.
      */
-    private static class MaskedTransformationMethod implements TransformationMethod {
+    static class MaskedTransformationMethod extends PasswordTransformationMethod {
         @Override
         public CharSequence getTransformation(CharSequence source, View view) {
-            if (source == null) {
-                return null;
-            }
+            return source != null ? new MaskedCharSequence(source) : null;
+        }
 
-            int length = source.length();
-            if (length == 0) {
-                return "";
-            }
-
-            char[] bullets = new char[length];
-            for (int i = 0; i < length; i++) {
-                bullets[i] = '\u2022';
-            }
-
-            return new String(bullets);
+        @Override
+        public void onTextChanged(CharSequence s, int start, int before, int count) {
+            // Do not add the platform "visible/active character" spans.
         }
 
         @Override
         public void onFocusChanged(View view, CharSequence sourceText, boolean focused, int direction, Rect previouslyFocusedRect) {
             // NOP
+        }
+    }
+
+    static class MaskedCharSequence implements CharSequence, GetChars {
+        private static final char BULLET = '\u2022';
+        private final CharSequence mSource;
+
+        MaskedCharSequence(CharSequence source) {
+            mSource = source;
+        }
+
+        @Override
+        public int length() {
+            return mSource.length();
+        }
+
+        @Override
+        public char charAt(int index) {
+            if (index < 0 || index >= mSource.length()) {
+                throw new IndexOutOfBoundsException("index=" + index + " length=" + mSource.length());
+            }
+            return BULLET;
+        }
+
+        @Override
+        public CharSequence subSequence(int start, int end) {
+            char[] buffer = new char[Math.max(0, end - start)];
+            getChars(start, end, buffer, 0);
+            return new String(buffer);
+        }
+
+        @Override
+        public void getChars(int start, int end, char[] dest, int destoff) {
+            int length = mSource.length();
+            if (start < 0 || end < start || end > length) {
+                throw new IndexOutOfBoundsException("start=" + start + " end=" + end + " length=" + length);
+            }
+            for (int i = start; i < end; i++) {
+                dest[destoff + i - start] = BULLET;
+            }
+        }
+
+        @Override
+        public String toString() {
+            return subSequence(0, length()).toString();
         }
     }
 }
