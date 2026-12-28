@@ -379,7 +379,7 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                 }));
 
         dialog.appendStringsCategory(getContext().getString(R.string.verify_identity), options);
-        dialog.showDialog(getContext().getString(R.string.verify_identity));
+        dialog.showDialog();
     }
 
     private void askMasterPin(Runnable onSuccess) {
@@ -441,50 +441,97 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
         }
 
         if (data.isAccountPinProtection()) {
-            SimpleEditDialog.showPin(
-                    getContext(),
-                    getContext().getString(R.string.enter_account_pin),
-                    newValue -> {
-                        long lockoutSec = data.getLockoutRemainingMs() / 1000;
-                        if (lockoutSec > 0) {
-                            MessageHelpers.showMessage(getContext(), getContext().getString(
-                                    R.string.pin_locked_try_later, lockoutSec));
-                            return false;
-                        }
+            showAccountPinUnlockDialog(data);
+        } else if (MasterPasswordData.instance(getContext()).hasPin()) {
+            // Legacy password-protected account: unlock with the family/master PIN on the number
+            // pad, keeping the old account password as fallback.
+            showLegacyMasterPinUnlockDialog(data);
+        } else {
+            showLegacyPasswordUnlockDialog(data);
+        }
+    }
 
-                        if (data.verifyAccountSecret(newValue)) {
-                            data.setPasswordAccepted(true);
-                            BrowsePresenter.instance(getContext()).updateSections();
-                            return true;
-                        }
+    private void showAccountPinUnlockDialog(AccountsData data) {
+        SimpleEditDialog.showPin(
+                getContext(),
+                getContext().getString(R.string.enter_account_pin),
+                newValue -> {
+                    long lockoutSec = data.getLockoutRemainingMs() / 1000;
+                    if (lockoutSec > 0) {
+                        MessageHelpers.showMessage(getContext(), getContext().getString(
+                                R.string.pin_locked_try_later, lockoutSec));
+                        return false;
+                    }
 
+                    if (data.verifyAccountSecret(newValue)) {
+                        unlockAccount(data);
+                        return true;
+                    }
+
+                    MessageHelpers.showMessage(getContext(), R.string.wrong_pin);
+                    return false;
+                },
+                null,
+                false);
+    }
+
+    private void showLegacyMasterPinUnlockDialog(AccountsData data) {
+        MasterPasswordData masterPassword = MasterPasswordData.instance(getContext());
+
+        SimpleEditDialog.showPin(
+                getContext(),
+                getContext().getString(R.string.enter_master_pin),
+                pin -> {
+                    long lockoutSec = masterPassword.getPinLockoutRemainingMs() / 1000;
+                    if (lockoutSec > 0) {
+                        MessageHelpers.showMessage(getContext(), getContext().getString(
+                                R.string.pin_locked_try_later, lockoutSec));
+                        return false;
+                    }
+
+                    if (!masterPassword.isPinValid(pin)) {
                         MessageHelpers.showMessage(getContext(), R.string.wrong_pin);
                         return false;
-                    },
-                    null,
-                    false);
-        } else {
-            SimpleEditDialog.showPassword(
-                    getContext(),
-                    getContext().getString(R.string.enter_account_password),
-                    null,
-                    newValue -> {
-                        long lockoutSec = data.getLockoutRemainingMs() / 1000;
-                        if (lockoutSec > 0) {
-                            MessageHelpers.showMessage(getContext(), getContext().getString(
-                                    R.string.too_many_attempts_try_later, lockoutSec));
-                            return false;
-                        }
+                    }
 
-                        if (data.verifyAccountSecret(newValue)) {
-                            data.setPasswordAccepted(true);
-                            BrowsePresenter.instance(getContext()).updateSections();
-                            return true;
-                        }
+                    unlockAccount(data);
+                    return true;
+                },
+                null,
+                false,
+                R.string.use_account_password,
+                () -> Utils.postDelayed(() -> {
+                    if (getContext() != null) {
+                        showLegacyPasswordUnlockDialog(data);
+                    }
+                }, 350));
+    }
 
-                        MessageHelpers.showMessage(getContext(), R.string.wrong_password);
+    private void showLegacyPasswordUnlockDialog(AccountsData data) {
+        SimpleEditDialog.showPassword(
+                getContext(),
+                getContext().getString(R.string.enter_account_password),
+                null,
+                newValue -> {
+                    long lockoutSec = data.getLockoutRemainingMs() / 1000;
+                    if (lockoutSec > 0) {
+                        MessageHelpers.showMessage(getContext(), getContext().getString(
+                                R.string.too_many_attempts_try_later, lockoutSec));
                         return false;
-                    });
-        }
+                    }
+
+                    if (data.verifyAccountSecret(newValue)) {
+                        unlockAccount(data);
+                        return true;
+                    }
+
+                    MessageHelpers.showMessage(getContext(), R.string.wrong_password);
+                    return false;
+                });
+    }
+
+    private void unlockAccount(AccountsData data) {
+        data.setPasswordAccepted(true);
+        BrowsePresenter.instance(getContext()).updateSections();
     }
 }

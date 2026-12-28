@@ -4,6 +4,7 @@ import android.content.Context;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.settings.AccountSettingsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.prefs.AccountsData;
+import com.liskovsoft.smartyoutubetv2.common.prefs.MasterPasswordData;
 
 public class PasswordError implements ErrorFragmentData {
     private final Context mContext;
@@ -24,7 +25,14 @@ public class PasswordError implements ErrorFragmentData {
 
     @Override
     public String getActionText() {
-        boolean usePin = AccountsData.instance(mContext).isAccountPinProtection();
-        return mContext.getString(usePin ? R.string.enter_account_pin : R.string.enter_account_password);
+        if (AccountsData.instance(mContext).isAccountPinProtection()) {
+            return mContext.getString(R.string.enter_account_pin);
+        }
+
+        if (MasterPasswordData.instance(mContext).hasPin()) {
+            return mContext.getString(R.string.enter_master_pin);
+        }
+
+        return mContext.getString(R.string.enter_account_password);
     }
 }

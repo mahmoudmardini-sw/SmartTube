@@ -55,7 +55,7 @@ public class SimpleEditDialog {
     }
 
     public static void showPin(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss) {
-        showPinEntry(context, dialogTitle, onChange, onDismiss, true);
+        showPinEntry(context, dialogTitle, onChange, onDismiss, true, R.string.cancel_dialog, null);
     }
 
     /**
@@ -63,7 +63,14 @@ public class SimpleEditDialog {
      *                         itself (wrong PIN, lockout, weak PIN, mismatch...)
      */
     public static void showPin(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss, boolean showDefaultError) {
-        showPinEntry(context, dialogTitle, onChange, onDismiss, showDefaultError);
+        showPinEntry(context, dialogTitle, onChange, onDismiss, showDefaultError, R.string.cancel_dialog, null);
+    }
+
+    /**
+     * PIN keypad with a fallback action instead of the Cancel button (Back still cancels).
+     */
+    public static void showPin(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss, boolean showDefaultError, int negativeButtonTextResId, Runnable onNegativeClick) {
+        showPinEntry(context, dialogTitle, onChange, onDismiss, showDefaultError, negativeButtonTextResId, onNegativeClick);
     }
 
     private static void show(Context context, String dialogTitle, String dialogHint, String defaultValue, OnChange onChange, Runnable onDismiss, boolean isPassword) {
@@ -165,7 +172,7 @@ public class SimpleEditDialog {
         //editField.setNextFocusDownId(configDialog.getButton(AlertDialog.BUTTON_POSITIVE).getId()); // OK button
     }
 
-    private static void showPinEntry(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss, boolean showDefaultError) {
+    private static void showPinEntry(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss, boolean showDefaultError, int negativeButtonTextResId, Runnable onNegativeClick) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.AppDialog);
         LayoutInflater inflater = LayoutInflater.from(context);
         View contentView = inflater.inflate(R.layout.simple_pin_dialog, null);
@@ -174,11 +181,11 @@ public class SimpleEditDialog {
         final TextView dotsDisplay = contentView.findViewById(R.id.pin_dots_display);
         dotsDisplay.setText("");
 
-        // OK lives inside the keypad (pin_key_ok), so the dialog itself only needs Cancel.
+        // OK lives inside the keypad (pin_key_ok), so the dialog only needs a secondary button.
         AlertDialog configDialog = builder
                 .setTitle(dialogTitle)
                 .setView(contentView)
-                .setNegativeButton(R.string.cancel_dialog, (dialog, which) -> { })
+                .setNegativeButton(negativeButtonTextResId, (dialog, which) -> { })
                 .create();
 
         if (onDismiss != null) {
@@ -287,7 +294,13 @@ public class SimpleEditDialog {
             MessageHelpers.showMessage(context, e.getMessage());
         }
 
-        configDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(view -> configDialog.dismiss());
+        configDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(view -> {
+            configDialog.dismiss();
+
+            if (onNegativeClick != null) {
+                onNegativeClick.run();
+            }
+        });
     }
 
     /**
