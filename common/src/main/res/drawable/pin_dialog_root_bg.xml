@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Shown while the root has focus: remote digit keys type straight into the PIN. -->
+    <item android:state_focused="true">
+        <shape android:shape="rectangle">
+            <solid android:color="@android:color/transparent" />
+            <corners android:radius="16dp" />
+            <stroke android:width="2dp" android:color="@color/light_blue" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>

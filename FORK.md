@@ -24,7 +24,8 @@ What this fork adds on top of upstream:
   how long an unlock is remembered (every launch, 15 minutes, 24 hours, or until locked
   manually), and lock it instantly from **Settings → Accounts**. Repeated wrong attempts are
   throttled. Existing password-protected accounts keep working and can switch to a PIN from the
-  same screen.
+  same screen; when a master PIN is configured, the switch (or removing the old password) can be
+  verified with the master PIN number pad instead of typing the old password.
 - **Family lock clarity & extensions** — playback blocking explains whether the daily limit, a
   channel limit (or both) was reached and offers a PIN-gated **Extend 15 minutes** action plus
   pause options; paused-family-control status shows the remaining minutes, and the app-access

@@ -847,6 +847,12 @@
     <string name="confirm_account_pin">Confirm account PIN</string>
     <string name="change_account_pin">Change account PIN</string>
     <string name="switch_to_account_pin">Switch to PIN (number pad)</string>
+    <string name="pin_ok">OK</string>
+    <string name="pin_empty">Enter the PIN first</string>
+    <string name="verify_identity">Verify your identity</string>
+    <string name="verify_with_master_pin">Master PIN (number pad)</string>
+    <string name="verify_with_account_password">Old account password (keyboard)</string>
+    <string name="enter_master_pin">Enter master PIN</string>
     <string name="account_lock_timeout">Remember account unlock</string>
     <string name="account_lock_every_launch">Every app launch</string>
     <string name="account_lock_15_minutes">For 15 minutes</string>

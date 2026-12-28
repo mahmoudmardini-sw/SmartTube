@@ -286,9 +286,13 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
 
                                 BrowsePresenter.instance(getContext()).updateSections();
                                 return true;
-                            });
+                            },
+                            null,
+                            false);
                     return true;
-                });
+                },
+                null,
+                false);
     }
 
     private void showRemovePasswordDialog(AppDialogPresenter settingsPresenter) {
@@ -326,34 +330,107 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                         }
 
                         if (!data.verifyAccountSecret(pin)) {
-                            return false; // the PIN dialog shows "wrong PIN" and allows a retry
+                            MessageHelpers.showMessage(getContext(), R.string.wrong_pin);
+                            return false;
                         }
 
                         onSuccess.run();
                         return true;
-                    });
-        } else {
-            SimpleEditDialog.showPassword(
-                    getContext(),
-                    getContext().getString(R.string.enter_account_password),
+                    },
                     null,
-                    newValue -> {
-                        long lockoutSec = data.getLockoutRemainingMs() / 1000;
-                        if (lockoutSec > 0) {
-                            MessageHelpers.showMessage(getContext(), getContext().getString(
-                                    R.string.too_many_attempts_try_later, lockoutSec));
-                            return false;
-                        }
-
-                        if (!data.verifyAccountSecret(newValue)) {
-                            MessageHelpers.showMessage(getContext(), R.string.wrong_password);
-                            return false;
-                        }
-
-                        onSuccess.run();
-                        return true;
-                    });
+                    false);
+        } else if (MasterPasswordData.instance(getContext()).hasPin()) {
+            // Legacy password-protected accounts: offer the master PIN (number pad) as well as
+            // the old password so switching to a PIN does not require the keyboard.
+            Utils.postDelayed(() -> {
+                if (getContext() != null) {
+                    showLegacyVerificationDialog(onSuccess);
+                }
+            }, 350);
+        } else {
+            askLegacyAccountPassword(onSuccess);
         }
+    }
+
+    private void showLegacyVerificationDialog(Runnable onSuccess) {
+        AppDialogPresenter dialog = AppDialogPresenter.instance(getContext());
+        List<OptionItem> options = new ArrayList<>();
+
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.verify_with_master_pin),
+                optionItem -> {
+                    dialog.closeDialog();
+                    Utils.postDelayed(() -> {
+                        if (getContext() != null) {
+                            askMasterPin(onSuccess);
+                        }
+                    }, 350);
+                }));
+
+        options.add(UiOptionItem.from(
+                getContext().getString(R.string.verify_with_account_password),
+                optionItem -> {
+                    dialog.closeDialog();
+                    Utils.postDelayed(() -> {
+                        if (getContext() != null) {
+                            askLegacyAccountPassword(onSuccess);
+                        }
+                    }, 350);
+                }));
+
+        dialog.appendStringsCategory(getContext().getString(R.string.verify_identity), options);
+        dialog.showDialog(getContext().getString(R.string.verify_identity));
+    }
+
+    private void askMasterPin(Runnable onSuccess) {
+        MasterPasswordData masterPassword = MasterPasswordData.instance(getContext());
+
+        SimpleEditDialog.showPin(
+                getContext(),
+                getContext().getString(R.string.enter_master_pin),
+                pin -> {
+                    long lockoutSec = masterPassword.getPinLockoutRemainingMs() / 1000;
+                    if (lockoutSec > 0) {
+                        MessageHelpers.showMessage(getContext(), getContext().getString(
+                                R.string.pin_locked_try_later, lockoutSec));
+                        return false;
+                    }
+
+                    if (!masterPassword.isPinValid(pin)) {
+                        MessageHelpers.showMessage(getContext(), R.string.wrong_pin);
+                        return false;
+                    }
+
+                    onSuccess.run();
+                    return true;
+                },
+                null,
+                false);
+    }
+
+    private void askLegacyAccountPassword(Runnable onSuccess) {
+        AccountsData data = AccountsData.instance(getContext());
+
+        SimpleEditDialog.showPassword(
+                getContext(),
+                getContext().getString(R.string.enter_account_password),
+                null,
+                newValue -> {
+                    long lockoutSec = data.getLockoutRemainingMs() / 1000;
+                    if (lockoutSec > 0) {
+                        MessageHelpers.showMessage(getContext(), getContext().getString(
+                                R.string.too_many_attempts_try_later, lockoutSec));
+                        return false;
+                    }
+
+                    if (!data.verifyAccountSecret(newValue)) {
+                        MessageHelpers.showMessage(getContext(), R.string.wrong_password);
+                        return false;
+                    }
+
+                    onSuccess.run();
+                    return true;
+                });
     }
 
     public void showCheckPasswordDialog() {
@@ -381,8 +458,11 @@ public class AccountSettingsPresenter extends BasePresenter<Void> {
                             return true;
                         }
 
-                        return false; // the PIN dialog shows "wrong PIN" and allows a retry
-                    });
+                        MessageHelpers.showMessage(getContext(), R.string.wrong_pin);
+                        return false;
+                    },
+                    null,
+                    false);
         } else {
             SimpleEditDialog.showPassword(
                     getContext(),

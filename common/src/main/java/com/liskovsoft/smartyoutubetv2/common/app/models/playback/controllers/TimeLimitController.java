@@ -268,12 +268,15 @@ public class TimeLimitController extends BasePlayerController {
                     }
 
                     if (!data.isPinValid(pin)) {
-                        return false; // the dialog shows "wrong PIN" and allows a retry
+                        MessageHelpers.showMessage(getContext(), R.string.wrong_pin);
+                        return false;
                     }
 
                     onSuccess.run();
                     return true;
-                });
+                },
+                null,
+                false);
     }
 
     /**

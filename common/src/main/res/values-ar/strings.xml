@@ -848,6 +848,12 @@
     <string name="confirm_account_pin">أكّد رمز PIN للحساب</string>
     <string name="change_account_pin">تغيير رمز PIN للحساب</string>
     <string name="switch_to_account_pin">التحويل إلى رمز PIN (لوحة أرقام)</string>
+    <string name="pin_ok">موافق</string>
+    <string name="pin_empty">أدخل الرمز أولاً</string>
+    <string name="verify_identity">التحقق من الهوية</string>
+    <string name="verify_with_master_pin">رمز PIN الرئيسي (لوحة أرقام)</string>
+    <string name="verify_with_account_password">كلمة مرور الحساب القديمة (كيبورد)</string>
+    <string name="enter_master_pin">أدخل رمز PIN الرئيسي</string>
     <string name="account_lock_timeout">تذكّر فتح الحساب</string>
     <string name="account_lock_every_launch">كل مرة يفتح فيها التطبيق</string>
     <string name="account_lock_15_minutes">لمدة 15 دقيقة</string>

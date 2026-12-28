@@ -173,12 +173,15 @@ public class FamilyControlSettingsPresenter extends BasePresenter<Void> {
                     }
 
                     if (!data.isPinValid(current)) {
-                        return false; // the dialog shows "wrong PIN" and allows a retry
+                        MessageHelpers.showMessage(getContext(), R.string.wrong_pin);
+                        return false;
                     }
 
                     onSuccess.run();
                     return true;
-                });
+                },
+                null,
+                false);
     }
 
     private void showPinDialog(AppDialogPresenter presenter, Runnable onSuccess) {
@@ -208,9 +211,13 @@ public class FamilyControlSettingsPresenter extends BasePresenter<Void> {
                                     onSuccess.run();
                                 }
                                 return true;
-                            });
+                            },
+                            null,
+                            false);
                     return true;
-                });
+                },
+                null,
+                false);
     }
 
     private void appendAppLock(AppDialogPresenter presenter) {

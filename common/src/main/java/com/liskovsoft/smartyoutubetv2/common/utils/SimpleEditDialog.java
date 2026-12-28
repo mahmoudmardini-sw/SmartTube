@@ -55,7 +55,15 @@ public class SimpleEditDialog {
     }
 
     public static void showPin(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss) {
-        showPinEntry(context, dialogTitle, onChange, onDismiss);
+        showPinEntry(context, dialogTitle, onChange, onDismiss, true);
+    }
+
+    /**
+     * @param showDefaultError when false, the callback must show the specific failure message
+     *                         itself (wrong PIN, lockout, weak PIN, mismatch...)
+     */
+    public static void showPin(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss, boolean showDefaultError) {
+        showPinEntry(context, dialogTitle, onChange, onDismiss, showDefaultError);
     }
 
     private static void show(Context context, String dialogTitle, String dialogHint, String defaultValue, OnChange onChange, Runnable onDismiss, boolean isPassword) {
@@ -157,7 +165,7 @@ public class SimpleEditDialog {
         //editField.setNextFocusDownId(configDialog.getButton(AlertDialog.BUTTON_POSITIVE).getId()); // OK button
     }
 
-    private static void showPinEntry(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss) {
+    private static void showPinEntry(Context context, String dialogTitle, OnChange onChange, Runnable onDismiss, boolean showDefaultError) {
         AlertDialog.Builder builder = new AlertDialog.Builder(context, R.style.AppDialog);
         LayoutInflater inflater = LayoutInflater.from(context);
         View contentView = inflater.inflate(R.layout.simple_pin_dialog, null);
@@ -166,11 +174,11 @@ public class SimpleEditDialog {
         final TextView dotsDisplay = contentView.findViewById(R.id.pin_dots_display);
         dotsDisplay.setText("");
 
+        // OK lives inside the keypad (pin_key_ok), so the dialog itself only needs Cancel.
         AlertDialog configDialog = builder
                 .setTitle(dialogTitle)
                 .setView(contentView)
-                .setPositiveButton(android.R.string.ok, (dialog, which) -> { })
-                .setNegativeButton(android.R.string.cancel, (dialog, which) -> { })
+                .setNegativeButton(R.string.cancel_dialog, (dialog, which) -> { })
                 .create();
 
         if (onDismiss != null) {
@@ -178,16 +186,23 @@ public class SimpleEditDialog {
         }
 
         final Runnable submitPin = () -> {
-            if (pinBuilder.length() > 0) {
-                String pin = pinBuilder.toString();
-                boolean dismiss = onChange.onChange(pin);
-                if (dismiss) {
-                    configDialog.dismiss();
-                } else {
-                    // Wrong PIN: reset the entry so the user can retry right away.
-                    pinBuilder.setLength(0);
-                    updateDots(dotsDisplay, 0);
-                    contentView.requestFocus();
+            if (pinBuilder.length() == 0) {
+                MessageHelpers.showMessage(context, R.string.pin_empty);
+                contentView.requestFocus();
+                return;
+            }
+
+            String pin = pinBuilder.toString();
+            boolean dismiss = onChange.onChange(pin);
+            if (dismiss) {
+                configDialog.dismiss();
+            } else {
+                // Rejected PIN: reset the entry so the user can retry right away.
+                pinBuilder.setLength(0);
+                updateDots(dotsDisplay, 0);
+                contentView.requestFocus();
+
+                if (showDefaultError) {
                     MessageHelpers.showMessage(context, R.string.wrong_pin);
                 }
             }
@@ -210,6 +225,7 @@ public class SimpleEditDialog {
             }
             updateDots(dotsDisplay, pinBuilder.length());
         });
+        contentView.findViewById(R.id.pin_key_ok).setOnClickListener(view -> submitPin.run());
 
         contentView.setFocusable(true);
         contentView.setFocusableInTouchMode(true);
@@ -270,8 +286,6 @@ public class SimpleEditDialog {
             e.printStackTrace();
             MessageHelpers.showMessage(context, e.getMessage());
         }
-
-        configDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> submitPin.run());
 
         configDialog.getButton(AlertDialog.BUTTON_NEGATIVE).setOnClickListener(view -> configDialog.dismiss());
     }
