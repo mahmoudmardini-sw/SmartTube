@@ -199,13 +199,23 @@ public class TimeLimitData implements ProfileChangeListener {
     // Usage tracking
 
     public synchronized void addWatchSeconds(String channelId, long seconds) {
-        if (seconds <= 0) {
+        addWatchSeconds(channelId, seconds, true);
+    }
+
+    /**
+     * @param countTowardsTotal false for the fixed daily-limit-exempt videos: their watch
+     *                          time still counts toward a channel limit but not the daily total.
+     */
+    public synchronized void addWatchSeconds(String channelId, long seconds, boolean countTowardsTotal) {
+        if (seconds <= 0 || (!countTowardsTotal && channelId == null)) {
             return;
         }
 
         resetIfNeeded();
 
-        mTotalUsageSec += seconds;
+        if (countTowardsTotal) {
+            mTotalUsageSec += seconds;
+        }
 
         if (channelId != null) {
             Long current = mChannelUsageSec.get(channelId);

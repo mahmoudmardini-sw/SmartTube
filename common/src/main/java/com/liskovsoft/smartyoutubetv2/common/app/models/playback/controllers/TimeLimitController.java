@@ -16,8 +16,10 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.TimeLimitData;
 import com.liskovsoft.smartyoutubetv2.common.utils.SimpleEditDialog;
 
 import java.text.SimpleDateFormat;
+import java.util.Arrays;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.List;
 import java.util.Locale;
 
 /**
@@ -30,9 +32,16 @@ import java.util.Locale;
  */
 public class TimeLimitController extends BasePlayerController {
     private static final long LOW_TIME_WARNING_SEC = 5 * 60L;
+    /**
+     * Fixed Quran videos allowed all day even after the daily total watch limit is reached.
+     * Their watch time is not charged to the daily total; channel limits still apply.
+     */
+    private static final List<String> DAILY_LIMIT_EXEMPT_VIDEO_IDS =
+            Arrays.asList("FIMN0lJST88", "LtPSDiY_TQc");
 
     private long mPlayStartMs;
     private String mTrackingChannelId;
+    private boolean mTrackingDailyLimitExempt;
     private boolean mWasLimitReached;
     private boolean mWasLowTimeWarningShown;
 
@@ -55,6 +64,7 @@ public class TimeLimitController extends BasePlayerController {
         if (mPlayStartMs <= 0) {
             mPlayStartMs = SystemClock.elapsedRealtime();
             mTrackingChannelId = getChannelId();
+            mTrackingDailyLimitExempt = isDailyLimitExempt(getVideo());
         }
     }
 
@@ -82,7 +92,7 @@ public class TimeLimitController extends BasePlayerController {
         FamilyControlData.instance(getContext()).checkPauseExpiry();
         stopTracking();
 
-        if (isActive() && isLimitReached()) {
+        if (isActive() && isLimitReached(item)) {
             stopPlayback();
         }
     }
@@ -103,6 +113,7 @@ public class TimeLimitController extends BasePlayerController {
         if (mPlayStartMs <= 0 && getPlayer().isPlaying()) {
             mPlayStartMs = SystemClock.elapsedRealtime();
             mTrackingChannelId = getChannelId();
+            mTrackingDailyLimitExempt = isDailyLimitExempt(getVideo());
         }
 
         flushUsage();
@@ -131,8 +142,11 @@ public class TimeLimitController extends BasePlayerController {
      */
     private void warnOnLowTimeIfNeeded() {
         TimeLimitData data = TimeLimitData.instance(getContext());
+        long totalRemainingSec = isDailyLimitExempt(getVideo())
+                ? Long.MAX_VALUE
+                : data.getTotalRemainingSeconds();
 
-        long remainingSec = Math.min(data.getTotalRemainingSeconds(), data.getChannelRemainingSeconds(getChannelId()));
+        long remainingSec = Math.min(totalRemainingSec, data.getChannelRemainingSeconds(getChannelId()));
 
         if (remainingSec == Long.MAX_VALUE || remainingSec > LOW_TIME_WARNING_SEC) {
             mWasLowTimeWarningShown = false;
@@ -151,9 +165,26 @@ public class TimeLimitController extends BasePlayerController {
     }
 
     private boolean isLimitReached() {
+        return isLimitReached(getVideo());
+    }
+
+    private boolean isLimitReached(Video video) {
         TimeLimitData data = TimeLimitData.instance(getContext());
 
-        return data.isTotalLimitReached() || data.isChannelLimitReached(getChannelId());
+        return isTotalLimitReached(data, video) || data.isChannelLimitReached(getChannelId());
+    }
+
+    private boolean isTotalLimitReached(TimeLimitData data) {
+        return isTotalLimitReached(data, getVideo());
+    }
+
+    private boolean isTotalLimitReached(TimeLimitData data, Video video) {
+        return !isDailyLimitExempt(video) && data.isTotalLimitReached();
+    }
+
+    static boolean isDailyLimitExempt(Video video) {
+        return video != null && video.videoId != null
+                && DAILY_LIMIT_EXEMPT_VIDEO_IDS.contains(video.videoId.trim());
     }
 
     private void stopPlayback() {
@@ -177,7 +208,7 @@ public class TimeLimitController extends BasePlayerController {
     private String getBlockedTitle() {
         TimeLimitData data = TimeLimitData.instance(getContext());
         String channelId = getChannelId();
-        boolean totalReached = data.isTotalLimitReached();
+        boolean totalReached = isTotalLimitReached(data);
         boolean channelReached = data.isChannelLimitReached(channelId);
 
         if (totalReached && channelReached) {
@@ -194,7 +225,7 @@ public class TimeLimitController extends BasePlayerController {
     private String getBlockedDetails() {
         TimeLimitData data = TimeLimitData.instance(getContext());
         String channelId = getChannelId();
-        boolean totalReached = data.isTotalLimitReached();
+        boolean totalReached = isTotalLimitReached(data);
         boolean channelReached = data.isChannelLimitReached(channelId);
         StringBuilder details = new StringBuilder();
 
@@ -285,7 +316,7 @@ public class TimeLimitController extends BasePlayerController {
     private void grantExtension() {
         TimeLimitData data = TimeLimitData.instance(getContext());
         String channelId = getChannelId();
-        boolean totalReached = data.isTotalLimitReached();
+        boolean totalReached = isTotalLimitReached(data);
         boolean channelReached = data.isChannelLimitReached(channelId);
         long extensionSec = 15 * 60L;
 
@@ -374,7 +405,8 @@ public class TimeLimitController extends BasePlayerController {
         mPlayStartMs = now;
 
         if (deltaMs > 0) {
-            TimeLimitData.instance(getContext()).addWatchSeconds(mTrackingChannelId, deltaMs / 1_000);
+            TimeLimitData.instance(getContext()).addWatchSeconds(
+                    mTrackingChannelId, deltaMs / 1_000, !mTrackingDailyLimitExempt);
         }
     }
 
@@ -382,5 +414,6 @@ public class TimeLimitController extends BasePlayerController {
         flushUsage();
         mPlayStartMs = 0;
         mTrackingChannelId = null;
+        mTrackingDailyLimitExempt = false;
     }
 }

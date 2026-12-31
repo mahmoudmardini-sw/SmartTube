@@ -31,6 +31,9 @@ What this fork adds on top of upstream:
   channel limit (or both) was reached and offers a PIN-gated **Extend 15 minutes** action plus
   pause options; paused-family-control status shows the remaining minutes, and the app-access
   lock prompt shows the allowed hours window.
+- **Daily-limit Quran exception** — the two fixed videos `FIMN0lJST88` and `LtPSDiY_TQc` stay
+  playable all day even after the daily total limit is reached; their watch time is not charged
+  to the daily total (per-channel limits still apply).
 - **Undo and focus memory** — hiding a Home row or channel shows a short Undo dialog (with the
   path to restore hidden items later). Browse remembers the focused card per section across
   data refreshes, player round-trips and section switches. Pending focus restoration is tracked
