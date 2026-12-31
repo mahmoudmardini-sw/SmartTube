@@ -6,6 +6,7 @@ import androidx.annotation.Nullable;
 
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
+import com.liskovsoft.sharedutils.rx.RxHelper;
 import com.liskovsoft.smartyoutubetv2.common.R;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.YTSignInPresenter;
 import com.liskovsoft.smartyoutubetv2.common.utils.Utils;
@@ -38,7 +39,7 @@ public class CategoryEmptyError implements ErrorFragmentData {
     @Override
     public String getMessage() {
         // Show the localized human-readable message; keep technical details in the log only.
-        if (mError != null && !Helpers.containsAny(mError.getMessage(), "fromNullable result is null")) {
+        if (mError != null && !Helpers.containsAny(mError.getMessage(), RxHelper.NULL_RESULT)) {
             Log.e(TAG, "Can't load content: %s", Utils.getStackTraceAsString(mError));
         }
 
