@@ -33,7 +33,9 @@ What this fork adds on top of upstream:
   lock prompt shows the allowed hours window.
 - **Undo and focus memory** — hiding a Home row or channel shows a short Undo dialog (with the
   path to restore hidden items later). Browse remembers the focused card per section across
-  data refreshes, player round-trips and section switches.
+  data refreshes, player round-trips and section switches. Pending focus restoration is tracked
+  separately from the remembered card and stops once the card is found, so pagination (notably
+  Subscriptions) appends pages normally without jumping back or leaving the loading overlay on.
 - **Playback improvements** — quick chapter skipping with the Up button (exposed in
   **Settings → General → Key remapping** and translated to Arabic), chapter names in the skip
   toast, and localized Arabic playback recovery/error messages while technical details remain
@@ -176,12 +178,15 @@ They are stored on the `fix/hardening-<version>` branches in the forks (the app 
 exact commits). A fresh clone needs `git submodule update --init --recursive` after the branch
 is pushed.
 
-Current pins (32.99 merge):
+Current pins (33.07 merge):
 
-- `SharedModules` → `83dd04cd3ab2bf45b45a91db6aaa4c8f9bdd817c` on `fix/hardening-32.99`
-- `MediaServiceCore` → `a3cb1087436edb87a1514ee12b08ff7d8359c11e` on `fix/hardening-32.99`
-  (its nested `SharedModules` pointer is `425aaf8e6a6c17802956f480bfa777f3802fbd30`, and its
+- `SharedModules` → `055312340a38096baf6f4e63083971da5a02b9ea` on `fix/hardening-33.07`
+- `MediaServiceCore` → `fe3617a9fcb8de6ba4ec20e69f3995e9dbf11787` on `fix/hardening-33.07`
+  (its nested `SharedModules` pointer is `055312340a38096baf6f4e63083971da5a02b9ea`, and its
   `.gitmodules` points at the fork SharedModules repo so recursive clones work)
+
+The 32.99 merge used `MediaServiceCore a3cb1087` / `SharedModules 83dd04c` on
+`fix/hardening-32.99`, rebased from upstream `7fb6662b` / `3ba376dd`.
 
 The 32.72 merge used `MediaServiceCore 4be5193d` / `SharedModules 5b6b5d1d` as upstream bases,
 with fork pins `59d0c22b` / `a685da5`.
@@ -218,7 +223,8 @@ The SharedModules update-manifest parser is the commit whose message starts with
 
 `smarttubetv/build.gradle` keeps upstream's `versionCode`/`versionName` unchanged. That keeps the
 version line conflict-free on every merge and lets an install upgrade in place. `versionCode` must
-never go down, so never reuse an older number for a new build. The 32.99 merge is `versionCode 2489`.
+never go down, so never reuse an older number for a new build. The 33.07 merge is `versionCode 2497`
+(the 32.99 merge was `versionCode 2489`).
 
 ## Building
 
@@ -367,3 +373,4 @@ Branch `fix/security-hardening` (on top of `merge/32.72`):
 | `merge/32.72` | `yuliskov/master` @ `32.72` (versionCode 2462) | SABR live support, DIAL casting, add-to-queue intent, settings reorg; submodules rebased from `MediaServiceCore 4be5193d` / `SharedModules 5b6b5d1d` to fork commits `59d0c22b` / `a685da5` |
 | `fix/security-hardening` | `merge/32.72` | trusted clocks, foreground app lock, on-screen PIN keypad, settings/section gates, persist ordering, per-profile family data |
 | `merge/32.99` | `32.99s` (versionCode 2489) | one-button GitHub Releases self-update (stable), hardened manifest parser in SharedModules `83dd04c`, MediaServiceCore `53f6d7ed` (fork branch tip `a3cb1087` for recursive clone URL fix), Home duplicate cleanup + hide/restore rows/channels, quick chapter skip, localized Arabic playback errors |
+| `merge/33.07` | `33.07s` (versionCode 2497) | SABR live prefetch/buffer and DIAL server updates; submodules rebased to upstream `SharedModules b53e303` / `MediaServiceCore c251d39a` with fork fixes re-applied (`fix/hardening-33.07`); fixed focus memory in grid/rows so Subscriptions pagination no longer jumps back to the old card or gets stuck on Loading (pending restore is tracked separately and cleared once the card is selected) |
