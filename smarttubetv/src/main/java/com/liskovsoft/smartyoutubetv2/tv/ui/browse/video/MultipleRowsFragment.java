@@ -54,7 +54,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     private ShortsCardPresenter mShortsPresenter;
     private int mSelectedRowIndex = -1;
     private Video mSelectedItem;
+    private Video mPendingSelectItem;
     private boolean mRestoringSelection;
+    private int mRestoreToken;
     private ChannelHeaderCallback mChannelHeaderCallback;
 
     @Override
@@ -76,6 +78,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         super.onViewCreated(view, savedInstanceState);
 
         if (mSelectedItem != null) {
+            mPendingSelectItem = mSelectedItem;
             Utils.postDelayed(this::restorePosition, 150);
         }
     }
@@ -137,8 +140,9 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
 
         if (mSelectedItem != null) {
             // Keep the focused card so it is restored when the refreshed rows arrive.
+            mPendingSelectItem = mSelectedItem;
             mRestoringSelection = true;
-            scheduleRestoreReset();
+            scheduleRestoreReset(5_000);
         }
 
         // Reset the position (bug appeared after fragment been reused)
@@ -297,12 +301,14 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
     }
 
     private void restorePosition() {
-        if (mSelectedItem != null) {
-            selectItemInternal(mSelectedItem);
+        if (mPendingSelectItem != null) {
+            selectItemInternal(mPendingSelectItem);
             return;
         }
 
-        setPosition(mSelectedRowIndex);
+        if (mSelectedItem == null) {
+            setPosition(mSelectedRowIndex);
+        }
 
         // Maybe we don't need to load next group since all rows already fetched?
     }
@@ -333,8 +339,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         }
 
         mSelectedItem = item;
+        mPendingSelectItem = item;
+        mSelectedRowIndex = -1;
         mRestoringSelection = true;
-        scheduleRestoreReset();
+        scheduleRestoreReset(5_000);
 
         if (!selectItemInternal(item)) {
             mSelectedRowIndex = getSelectedPosition();
@@ -368,9 +376,10 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
                 continue;
             }
 
+            mPendingSelectItem = null;
             mSelectedRowIndex = rowIdx;
             mRestoringSelection = true;
-            scheduleRestoreReset();
+            scheduleRestoreReset(5_000);
 
             ListRowPresenter.SelectItemViewHolderTask task = new ListRowPresenter.SelectItemViewHolderTask(itemIdx);
             task.setSmoothScroll(false);
@@ -388,12 +397,13 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
         return false;
     }
 
-    private void scheduleRestoreReset() {
+    private void scheduleRestoreReset(long delayMs) {
+        final int token = ++mRestoreToken;
         Utils.postDelayed(() -> {
-            if (mRestoringSelection) {
+            if (token == mRestoreToken) {
                 mRestoringSelection = false;
             }
-        }, 5_000);
+        }, delayMs);
     }
 
     /**
@@ -445,6 +455,7 @@ public abstract class MultipleRowsFragment extends RowsSupportFragment implement
             if (item instanceof Video) {
                 if (!mRestoringSelection) {
                     mSelectedItem = (Video) item;
+                    mPendingSelectItem = null;
                     mSelectedRowIndex = getSelectedPosition();
                 }
 

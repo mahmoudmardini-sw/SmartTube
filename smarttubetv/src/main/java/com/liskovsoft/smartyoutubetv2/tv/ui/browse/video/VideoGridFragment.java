@@ -42,7 +42,9 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     private VideoCardPresenter mCardPresenter;
     private int mSelectedItemIndex = -1;
     private Video mSelectedItem;
+    private Video mPendingSelectItem;
     private boolean mRestoringSelection;
+    private int mRestoreToken;
     private float mVideoGridScale;
     private final Runnable mRestoreTask = this::restorePosition;
 
@@ -116,6 +118,7 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
 
         mSelectedItemIndex = index;
         mSelectedItem = null;
+        mPendingSelectItem = null;
 
         if (mGridAdapter != null && index < mGridAdapter.size()) {
             setSelectedPosition(index);
@@ -130,19 +133,44 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
         }
 
         mSelectedItem = item;
+        mPendingSelectItem = item;
         mSelectedItemIndex = -1;
         mRestoringSelection = true;
 
-        Utils.postDelayed(() -> mRestoringSelection = false, 5_000);
-
-        if (mGridAdapter != null) {
-            int index = mGridAdapter.indexOfAlt(item);
-
-            if (index != -1) {
-                setSelectedPosition(index);
-                Utils.postDelayed(() -> mRestoringSelection = false, 250);
-            }
+        if (!selectItemInternal(item)) {
+            scheduleRestoreReset(5_000);
         }
+    }
+
+    /**
+     * Selects the item if its page has already been loaded. Keeps the item pending otherwise.
+     */
+    private boolean selectItemInternal(Video item) {
+        if (mGridAdapter == null || item == null) {
+            return false;
+        }
+
+        int index = mGridAdapter.indexOfAlt(item);
+
+        if (index == -1) {
+            return false;
+        }
+
+        mPendingSelectItem = null;
+        mSelectedItemIndex = -1;
+        mRestoringSelection = true;
+        scheduleRestoreReset(250);
+        setSelectedPosition(index);
+        return true;
+    }
+
+    private void scheduleRestoreReset(long delayMs) {
+        final int token = ++mRestoreToken;
+        Utils.postDelayed(() -> {
+            if (token == mRestoreToken) {
+                mRestoringSelection = false;
+            }
+        }, delayMs);
     }
 
     @Override
@@ -198,13 +226,15 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
     }
 
     private void restorePosition() {
-        if (mSelectedItem != null) {
-            selectItem(mSelectedItem);
-        } else {
+        if (mPendingSelectItem != null) {
+            selectItemInternal(mPendingSelectItem);
+        } else if (mSelectedItemIndex != -1) {
             setPosition(mSelectedItemIndex);
         }
 
-        if ((mSelectedItemIndex == -1 && mSelectedItem == null) || mGridAdapter == null || mGridAdapter.size() > RESTORE_MAX_SIZE) {
+        boolean hasPendingRestore = mPendingSelectItem != null || mSelectedItemIndex != -1;
+
+        if (!hasPendingRestore || mGridAdapter == null || mGridAdapter.isEmpty() || mGridAdapter.size() > RESTORE_MAX_SIZE) {
             LoadingManager.showLoading(getContext(), false);
             return;
         }
@@ -237,8 +267,10 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
             freeze(true);
 
             if (mSelectedItem != null) {
+                // Restore the remembered card once the refreshed data arrives.
+                mPendingSelectItem = mSelectedItem;
                 mRestoringSelection = true;
-                Utils.postDelayed(() -> mRestoringSelection = false, 5_000);
+                scheduleRestoreReset(5_000);
             }
 
             mGridAdapter.clear();
@@ -294,6 +326,7 @@ public class VideoGridFragment extends GridFragment implements VideoSection {
                 // Remember the focused card so refreshes/rebuilds can return to it.
                 if (!mRestoringSelection) {
                     mSelectedItem = (Video) item;
+                    mPendingSelectItem = null;
                     mSelectedItemIndex = -1;
                 }
 
